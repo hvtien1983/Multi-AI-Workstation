@@ -1,0 +1,31 @@
+# Multi-AI Workstation — Trạng thái ngày 06/12/2026
+
+Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline BASELINE-002 chứa FIX-001 và tài liệu cập nhật trong working tree cục bộ, đang chờ Project Owner phê duyệt commit.
+
+## Đã kiểm chứng
+
+- PowerShell trên Windows gọi thành công GitHub Copilot CLI, Kilo Auto Free và Gemini qua Google Antigravity CLI. Bài thử chung trả về 3/3 PASS. Một lượt Copilot đã sử dụng Claude Sonnet qua Copilot.
+- Council gửi cùng tác vụ cho từng agent, trả kết quả để Codex đối chiếu và lưu một tệp JSON Lines mỗi tác vụ. Đã chạy với cả ba agent và thử tình huống một agent lỗi, hai phần kết quả và lỗi được ghi theo từng agent.
+- Trang demo cục bộ trong `demo/` có `index.htm`, `main.css`, `main.js`. Đã kiểm tra các nút JavaScript trên Edge ở hai kích thước màn hình. Các nút dùng dữ liệu mô phỏng.
+- Skill `multi-ai-orchestrator` đã được cài và kiểm tra hợp lệ trên PC. Đường dẫn tham chiếu đã chuyển sang bản trên ổ D.
+- Đã dùng Workstation cho một lượt rà soát dự án khác. Các agent nhận tình huống giả lập và Codex đối chiếu riêng với mã nguồn.
+
+## Bằng chứng nghiệm thu baseline
+
+| Mốc | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| AND-20261206-001 | PASS phía PC | Android gửi tác vụ FAST. PC xác minh Git HEAD, ba script và cú pháp. |
+| AND-20261206-002 | Execution PASS, Acceptance FAIL | Gemini và Kilo trả kết quả. Nhật ký sai dấu tiếng Việt và Gemini vượt 200 từ. |
+| FIX-001 | Local Regression PASS | Sửa giải mã stdout UTF-8, xác minh dữ liệu qua JSONL, phát hiện đuôi ghi dở và tách ba lớp trạng thái. Hồi quy được chạy lại trong BASELINE-002. |
+| AND-20261206-003 | AND-01C PASS, SKILL-02 PASS | Phiên Android mới dùng skill để chạy Council. Gemini 181 từ, Kilo 140 từ. Cả hai trong giới hạn 200 từ và khớp từng ký tự với JSONL. Đủ bốn sự kiện và exit 0. |
+
+## Giới hạn đã biết
+
+- **Copilot Android Council: NOT TESTED.** Hai lượt Council Android bỏ qua Copilot vì chưa xác minh được hạn mức. Kết quả smoke test Windows vẫn là bằng chứng riêng.
+- **Toàn bộ MVP chưa nghiệm thu.** Còn bài thử RESEARCH đối chiếu nguồn và các điều kiện về timeout, hủy tác vụ, kiểm soát dữ liệu và chi phí khi chạy không giám sát.
+- Chưa thiết lập đường gọi riêng qua Claude Code. Chưa kiểm thử khả năng khôi phục nhật ký khi tiến trình hoặc PC tắt đột ngột.
+- `demo/` và `skills/` có ở bản cục bộ trên ổ D. Commit chia sẻ ở trên là mốc của các script Workstation và tài liệu đã đưa lên GitHub.
+
+## Hướng làm tiếp
+
+Dùng mức Workstation hiện tại vào các tác vụ thật. Chỉ ưu tiên nâng skill hoặc thêm tự động hóa khi gặp vấn đề lặp lại có thể mô tả và kiểm thử. Phòng nghiên cứu có thể rà lại tiêu chí MVP, tổng hợp các vướng mắc theo mức ưu tiên và chuyển đề bài cụ thể cho Codex.

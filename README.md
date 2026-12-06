@@ -20,9 +20,19 @@ Antigravity cần CLI `agy` và tài khoản Google có quyền sử dụng Gemi
 
 Lệnh trả lời qua stdout và báo lỗi nếu CLI thoát thất bại hoặc thiếu phản hồi. `CONSULT`, `RESEARCH` và `AUDIT` dùng chỉ dẫn theo vai trò. Muốn lấy nhiều ý kiến, gọi cùng một tác vụ mẫu với từng nhà cung cấp và để Codex đối chiếu kết quả. Repo công khai chỉ chứa mã và ví dụ tổng hợp.
 
+## Toàn vẹn nhật ký Council
+
+Truyền `-MaxResponseWords 200` khi tác vụ cần giới hạn phản hồi. Council đếm mỗi nhóm ký tự ngăn bằng khoảng trắng có chứa ít nhất một chữ hoặc số Unicode là một từ. Ký hiệu đứng riêng không tính. Cụm tiếng Nhật hoặc tiếng Trung không có khoảng trắng tính là một nhóm, theo quy tắc này. Phản hồi được giữ nguyên, kể cả khi vượt giới hạn. Council không gọi lại agent để rút gọn.
+
+- `Status` là trạng thái thực thi như trước. Mã thoát `0` hoặc `1` vẫn phản ánh việc thực thi.
+- `ValidationStatus` cho biết kiểm tra giới hạn từ đạt, không đạt hoặc chưa thực hiện. `AcceptanceStatus` kết hợp trạng thái thực thi và kiểm tra đầu ra. Khi không đặt giới hạn, kết quả thực thi thành công có nghiệm thu `NOT TESTED`.
+- Dùng `./Read-WorkstationJournal.ps1 -Path <tệp-jsonl>` để đọc nhật ký UTF-8. Nếu bản ghi cuối bị ghi dở và thiếu ký tự kết dòng, trình đọc báo `HasTruncatedTail`, trả lại các bản ghi hợp lệ trước đó và giữ nguyên tệp. Lỗi ở một dòng đã kết thúc gây lỗi đọc. Trường `IsComplete` cho biết có sự kiện kết thúc hợp lệ hay không.
+
 ## Kiểm thử từ Android
 
-Trong cuộc trò chuyện Codex đang kết nối với PC Windows, gửi **Chạy `Test-Workstation.ps1 -IncludeAntigravity` trên PC và báo kết quả từng agent**. Codex chạy lệnh dưới đây từ thư mục repo. Đạt khi Android nhận được `PASS` cho từng agent và lệnh kết thúc với mã `0`. Bỏ `-IncludeAntigravity` để thử riêng hai cầu nối Copilot và Kilo.
+Từ Codex trên Android, giao một tác vụ có mã thử riêng cho phiên đang kết nối với PC. Dùng FAST để xác minh chặng gửi, chạy và nhận kết quả. Với COUNCIL, kiểm tra hạn mức trước khi chọn tối thiểu hai nhà cung cấp đủ điều kiện. Yêu cầu trả mã thử, TaskId, trạng thái từng agent, số từ và kết quả đọc lại JSONL trong cùng phiên Android. Dùng `AcceptanceStatus` bên cạnh mã thoát để đánh giá đầu ra.
+
+Lệnh dưới đây là smoke test cả ba nhà cung cấp trên Windows. Chỉ chạy khi đã xác minh hạn mức và chi phí của cả ba. Bỏ `-IncludeAntigravity` nếu phạm vi smoke test đã xác minh chỉ gồm Copilot và Kilo.
 
 ```powershell
 pwsh -NoProfile -File ./Test-Workstation.ps1 -IncludeAntigravity
@@ -47,16 +57,10 @@ Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục b
 | Kilo CLI | Auto Free đã trả về `KILO_BRIDGE_OK` với chi phí báo cáo bằng 0 |
 | Google Antigravity | Gemini 4 Hydrogen (Low) đã trả về `ANTIGRAVITY_BRIDGE_OK` |
 | ChatGPT Project | Đã đọc ngữ cảnh khởi động |
-| Codex Android | Kết nối với Desktop theo xác nhận của chủ dự án. Chờ thử cầu nối từ Android. |
+| Codex Android | FAST đạt phía PC. AND-01C và SKILL-02 đạt với Gemini và Kilo. Copilot trong Android Council chưa được thử vì chưa xác minh được hạn mức. |
 
-## Mốc đầu tiên
+## Trạng thái baseline
 
-1. Chạy một prompt mẫu qua GitHub Copilot CLI bằng tài khoản GitHub hiện có.
-2. Xác nhận Codex nhận được phản hồi và mã thoát thành công mà không cần thao tác trung gian.
-3. Kiểm tra lại cùng quy trình khi giao việc từ Android.
+FIX-001 đã qua hồi quy cục bộ. Lượt Council Android sau sửa có hai phản hồi giữ nguyên Unicode khi đọc lại JSONL và đều trong giới hạn 200 từ. [SUMMARY.md](SUMMARY.md) ghi kết quả từng lượt và những phần còn chờ. Kết quả này chỉ áp dụng phạm vi đã thử, còn toàn bộ MVP chưa được nghiệm thu.
 
-Giữ chi phí phát sinh ở 0 đồng. Dùng prompt mẫu độc lập cho lượt thử đầu tiên.
-
-## Trạng thái ngày 06/12/2026
-
-- `Invoke-WorkstationAgent.ps1 -SmokeTest` trả về `WORKSTATION_BRIDGE_OK` với mã thoát `0` trên GitHub Copilot CLI 1.0.121.
+Chạy lại hồi quy cục bộ bằng `pwsh -NoProfile -File ./tests/Test-LoggingIntegrity.ps1`. Bộ thử dùng chương trình giả lập và không gọi nhà cung cấp.

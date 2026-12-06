@@ -17,7 +17,10 @@ param(
 
     [string] $CopilotPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'GitHubCopilotCLI/copilot.exe'),
 
-    [string] $AntigravityPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'agy/bin/agy.exe')
+    [string] $AntigravityPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'agy/bin/agy.exe'),
+
+    [Parameter(ParameterSetName = 'Task')]
+    [switch] $PreserveReplyWhitespace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,7 +63,10 @@ $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath
 $kiloConfig = Join-Path $scratch.FullName 'kilo.json'
 try {
     Push-Location -LiteralPath $scratch.FullName
+    $previousConsoleEncoding = [Console]::OutputEncoding
     try {
+        # PowerShell decodes native stdout using Console.OutputEncoding.
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
         if ($Provider -eq 'Kilo') {
             '{"permission":"deny","model":"kilo/kilo-auto/free","small_model":"kilo/kilo-auto/free","share":"disabled"}' |
                 Set-Content -LiteralPath $kiloConfig -Encoding utf8
@@ -72,6 +78,7 @@ try {
         }
         $exitCode = $LASTEXITCODE
     } finally {
+        [Console]::OutputEncoding = $previousConsoleEncoding
         Pop-Location
     }
 } finally {
@@ -90,7 +97,7 @@ if ($Provider -eq 'Antigravity') {
     if ($result.status -ne 'SUCCESS') {
         throw 'Antigravity CLI did not complete the request successfully.'
     }
-    $reply = ([string] $result.response).Trim()
+    $reply = [string] $result.response
 } else {
     $messages = foreach ($line in $events) {
         $event = $line | ConvertFrom-Json
@@ -100,9 +107,12 @@ if ($Provider -eq 'Antigravity') {
             $event.part.text
         }
     }
-    $reply = ($messages -join "`n").Trim()
+    $reply = $messages -join "`n"
 }
-if (-not $reply) {
+if (-not $PreserveReplyWhitespace) {
+    $reply = $reply.Trim()
+}
+if ([string]::IsNullOrWhiteSpace($reply)) {
     throw "$Provider CLI returned no assistant message."
 }
 if ($SmokeTest -and $reply -cne $expected) {
