@@ -28,6 +28,18 @@ Trong cuộc trò chuyện Codex đang kết nối với PC Windows, gửi **Ch�
 pwsh -NoProfile -File ./Test-Workstation.ps1 -IncludeAntigravity
 ```
 
+## Chạy Council và lưu kết quả
+
+Từ PowerShell 7, gửi cùng một tác vụ mẫu cho các agent đã chọn:
+
+```powershell
+./Invoke-WorkstationCouncil.ps1 -Mode AUDIT -Providers Copilot,Kilo,Antigravity -Task 'Review this example: use one JSON Lines log per task.'
+```
+
+Council chạy các agent độc lập với cùng nội dung. Codex đọc `Results` để đối chiếu nhận xét và tổng hợp cho người giao việc. Mặc định dùng Copilot và Kilo. Chỉ gửi tác vụ công khai hoặc tác vụ mẫu nếu danh sách có Kilo.
+
+Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục bộ và được Git bỏ qua. Nhật ký chứa nội dung tác vụ, chế độ, thời điểm UTC và kết quả của từng agent. Tiến trình Council ghi riêng mỗi tệp nên các lượt chạy đồng thời không cùng ghi một tệp. Khi một agent lỗi, Council tiếp tục gọi các agent còn lại, giữ kết quả đã thu được và trả mã thoát `1`. Nếu tiến trình bị ngắt, tệp giữ các sự kiện đã ghi và có thể thiếu sự kiện `task_completed`.
+
 | Thành phần | Trạng thái |
 | --- | --- |
 | Codex Desktop | Điều phối và thực thi |
