@@ -15,3 +15,9 @@ The bridge requires an explicit -DataClassification PUBLIC or SYNTHETIC for task
 Before calling any provider, obtain current Owner-confirmed cost evidence and pass -PreflightPath as described in README.md. ASK and SKIP never start a provider, including smoke tests. Use FAST when the required evidence is unavailable.
 
 Declare response length through -OutputConstraints only. MaxWords is inclusive and mandatory when a constraint is supplied. TargetWords is optional. Clarify conflicts before dispatch and keep length instructions out of -Task.
+
+## Bàn giao với Phòng nghiên cứu
+
+- Khi Owner gọi đúng một TaskId, đọc yêu cầu trong `Requests/` của kho cục bộ được cấu hình bằng `WORKSTATION_HANDOFF_ROOT`. Xác minh Owner approval, baseline, nội dung và phạm vi. Nếu TaskId mơ hồ, hỏi Owner. Sự xuất hiện của tệp không cấp quyền tự chạy.
+- Dùng `Invoke-WorkstationHandoff.ps1` để nhận và bàn giao theo README. Đọc gói xác minh trong `Tasks/` và lấy quyết định từ `Decisions/`. `LATEST.md` chỉ dùng để tìm kết quả. Giữ nguyên tệp yêu cầu và các gói lịch sử.
+- Chỉ bàn giao báo cáo đã rà soát cho người đọc dự kiến. Không đưa secrets, nhật ký thô, dữ liệu nhạy cảm hoặc toàn bộ checkout lên Drive. Claim chống chạy trùng trên cùng máy với cùng thư mục trạng thái.

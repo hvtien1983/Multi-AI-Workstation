@@ -154,3 +154,24 @@ Chạy lại hồi quy cục bộ bằng `pwsh -NoProfile -File ./tests/Test-Log
 Trên PC vận hành, Windows giới hạn hai cây `.workstation/tasks` và `.workstation/reports` cho tài khoản vận hành (Modify), SYSTEM và Administrators (FullControl). Hai thư mục gốc ngừng nhận quyền từ thư mục cha. Tệp và thư mục con kế thừa từ gốc tương ứng.
 
 Chạy `pwsh -NoProfile -File ./Get-WorkstationJournalRetention.ps1` để liệt kê nhật ký metadata đủ điều kiện từ 30 ngày kể từ `task_completed`. Lệnh chạy dry-run. Nhật ký lịch sử có nội dung, bản ghi chưa hoàn tất và báo cáo nghiệm thu nằm ngoài chính sách này.
+
+## Bàn giao qua Google Drive for Desktop
+
+Đặt biến môi trường cục bộ `WORKSTATION_HANDOFF_ROOT` hoặc truyền `-Root` với đường dẫn tuyệt đối đến thư mục gốc kho bàn giao. Bên dưới gốc là `Multi-AI-Workstation/Requests`, `Tasks` và `Decisions`. `Decisions` lưu quyết định của Owner. `LATEST.md` chỉ trỏ tới kết quả đã xác minh, không dùng để chọn nhiệm vụ. Khi Owner chỉ định TaskId duy nhất, đọc đúng `Requests/<TaskId>.md`. Nếu yêu cầu mơ hồ thì hỏi lại. Tệp mới xuất hiện trên Drive không kích hoạt tác vụ.
+
+Đầu tệp yêu cầu cần có tiêu đề `# <TaskId>`, `Project: Multi-AI-Workstation`, `Status: OWNER_APPROVED / READY` và `Baseline:` kèm SHA Git đầy đủ. Tên hiển thị `Multi-AI Workstation` cũng hợp lệ trong trường Project. Trạng thái tài liệu là bằng chứng quy trình cùng chỉ dẫn tường minh của Owner, không phải chữ ký hay cơ chế xác thực danh tính. Tệp tùy chọn `<TaskId>.md.sha256` chứa một SHA-256 thuần. Thiếu tệp kiểm tra vẫn báo cảnh báo và trả hash đã tính. Đọc phần nội dung trước khi thực thi, kiểm tra HEAD, phạm vi và quyền cần thiết. Script không chạy lệnh trong Markdown.
+
+```powershell
+$claim = ./Invoke-WorkstationHandoff.ps1 Receive HANDOFF-123
+$claim.Content
+# Sau khi rà soát nội dung được phép chia sẻ:
+./Invoke-WorkstationHandoff.ps1 Publish HANDOFF-123 -ClaimId $claim.ClaimId -Status PENDING_APPROVAL -ReportPath ./REPORT.md -ResponsePath ./RESPONSE.md -ShareApproved
+$result = ./Invoke-WorkstationHandoff.ps1 Read HANDOFF-123
+$result.Contents['REPORT.md']
+```
+
+- Claim cục bộ chuyển `READY → IN_PROGRESS`. Cùng máy và thư mục trạng thái dùng một khóa tệp. Dùng mặc định dưới LocalApplicationData hoặc cấu hình `WORKSTATION_HANDOFF_STATE_ROOT` đến thư mục cục bộ ngoài vùng đồng bộ. Mọi runner cùng máy phải dùng cùng vị trí. Khóa không điều phối các máy khác.
+- Publish chấp nhận `COMPLETED`, `PENDING_APPROVAL` hoặc `BLOCKED`. Nếu đã commit theo yêu cầu, truyền `-Commit <SHA đầy đủ>` trùng HEAD và có baseline là tổ tiên. Publish kiểm tra lại yêu cầu đã claim và giữ gói đã xuất. Không chạy lại tác vụ đã có gói, kể cả gói đang chờ phê duyệt.
+- Nếu dừng trước khi có gói, `Block -ClaimId ...` ghi `BLOCKED`. Chỉ sau khi Owner xác nhận lượt trước đã dừng và đồng ý nhận lại, dùng `Recover -ClaimId ... -OwnerApproved` để về `READY`. Lần Receive tiếp theo sinh claim mới. Không xóa claim thủ công hoặc tái sử dụng claim cũ.
+- Publish kiểm tra hai tệp đã được duyệt chia sẻ, ghi vào thư mục staging, xác minh hash, đổi tên thư mục và đọc lại gói trước khi cập nhật LATEST. Nếu gói đã có và pointer chưa cập nhật, dùng `Read` để kiểm tra, rồi `UpdateLatest -OwnerApproved` nếu Owner chọn trỏ lại đúng gói. Người đọc dùng TaskId và kiểm tra manifest cùng cả hai SHA-256. Khi tệp thiếu, sai hash hoặc chưa đồng bộ, coi là pending. Tính nguyên tử trên filesystem cục bộ không đảm bảo thứ tự đồng bộ trên Drive.
+- Chỉ xuất nội dung đã rà soát cho độc giả dự kiến. Giữ ngoài Drive thông tin xác thực, dữ liệu nhạy cảm, nhật ký thô và repo. Bộ lọc mẫu chỉ hỗ trợ rà soát. Không sửa tệp Requests hoặc manifest lịch sử. Dùng `Tasks/<TaskId>/` cho kết quả và `Decisions/` để ghi nhận phê duyệt sau đó.
