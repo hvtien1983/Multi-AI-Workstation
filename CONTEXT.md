@@ -20,8 +20,12 @@ Dùng Codex trên Windows để điều phối nhiều AI độc lập cho các 
 - Đọc `README.md` để biết cách chạy và `AGENTS.md` để biết quy tắc điều phối. Dùng [SUMMARY.md](SUMMARY.md) để xác định vấn đề đã kiểm chứng, giới hạn và bước tiếp theo.
 - Khi bàn giao đề xuất cho Codex, nêu đầu ra cần có, phạm vi và tiêu chí đạt. Dùng commit hoặc kết quả kiểm thử làm mốc khi cập nhật trạng thái.
 
-## Phạm vi baseline đang chờ phê duyệt
+## Phạm vi baseline
 
 Council giữ JSON Lines UTF-8 làm nhật ký MVP và phân biệt thực thi, kiểm tra đầu ra, nghiệm thu. Đã kiểm thử luồng Android với Gemini qua Antigravity và Kilo Auto Free. Copilot còn `NOT TESTED` trong Android Council vì chưa xác minh được hạn mức. Workstation dùng có giám sát trong phạm vi đã thử. Toàn bộ MVP và vận hành không giám sát vẫn chờ nghiệm thu.
+
+## Trạng thái HARDENING-002
+
+HARDENING-002 áp dụng phân loại dữ liệu tại Bridge và Council. Khi chưa có căn cứ phân loại, mặc định UNKNOWN và dừng gửi. Chỉ PUBLIC hoặc SYNTHETIC mới có thể gửi sau khi kiểm tra điều kiện của provider. Nhật ký mới lưu metadata. SEC-02 là LOCAL PASS, SEC-03 là NOT TESTED với provider thật và LOG-03 là FAIL về quyền đọc và thời hạn lưu.
 
 Mã nguồn chia sẻ tại [repo Multi-AI-Workstation](https://github.com/hvtien1983/Multi-AI-Workstation). Tệp nhật ký Council và báo cáo riêng được lưu cục bộ và loại khỏi Git.

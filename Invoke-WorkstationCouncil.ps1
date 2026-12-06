@@ -19,11 +19,15 @@ param(
 
     [hashtable] $ProviderTimeoutSeconds = @{},
 
-    [string] $CancellationFile
+    [string] $CancellationFile,
+
+    [string] $DataClassification = 'UNKNOWN'
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WorkstationProcess.ps1')
+. (Join-Path $PSScriptRoot 'WorkstationDataPolicy.ps1')
+$policy = Get-WorkstationDataDecision -Classification $DataClassification -Text $Task
 $Providers = @($Providers | Sort-Object -Unique)
 if ($Providers.Count -lt 2) {
     throw 'Select at least two distinct providers.'
@@ -51,7 +55,7 @@ $null = [IO.Directory]::CreateDirectory($logDirectory)
 $taskId = [guid]::NewGuid().ToString()
 $validateLength = $PSBoundParameters.ContainsKey('MaxResponseWords')
 $providerTask = $Task
-$taskData = @{ Task = $Task; Mode = $Mode; Providers = $Providers; TimeoutSeconds = $TimeoutSeconds; ProviderTimeoutSeconds = $timeouts }
+$taskData = @{ Mode = $Mode; Providers = $Providers; TimeoutSeconds = $TimeoutSeconds; ProviderTimeoutSeconds = $timeouts; Policy = $policy; ContentStored = $false }
 if ($validateLength) {
     $providerTask += "`n`nKeep the response to at most $MaxResponseWords words."
     $taskData.MaxResponseWords = $MaxResponseWords
@@ -61,34 +65,35 @@ $logPath = Join-Path $logDirectory "$taskId.jsonl"
 function Add-TaskEvent {
     param([string] $Type, [hashtable] $Data)
 
-    $entry = [ordered]@{
-        SchemaVersion = 1
-        TaskId = $taskId
-        Timestamp = [DateTimeOffset]::UtcNow.ToString('o')
-        Type = $Type
-        Data = $Data
-    } | ConvertTo-Json -Depth 5 -Compress
-    Add-Content -LiteralPath $logPath -Value $entry -Encoding utf8NoBOM
+    $metadata = $Data.Clone()
+    $metadata.Remove('Reply')
+    $metadata.Remove('Error')
+    Write-WorkstationTaskEvent -LogPath $logPath -TaskId $taskId -Type $Type -Data $metadata
 }
 
 Add-TaskEvent 'task_started' $taskData
 $results = foreach ($providerName in $Providers) {
     $stop = Get-WorkstationStopReason @stopParameters
     $result = @{ Provider = $providerName; Status = 'FAIL'; ValidationStatus = 'NOT TESTED'; Started = $false }
-    if ($stop) {
+    if ($policy.Decision -ne 'ALLOW') {
+        $result.ExecutionStatus = 'BLOCKED'
+        $result.PolicyReason = $policy.Reason
+        $result.Error = "Data policy denied the request ($($policy.Reason))."
+    } elseif ($stop) {
         $result.ExecutionStatus = $stop.ExecutionStatus
         $result.TimeoutScope = $stop.TimeoutScope
         $result.Error = 'Provider skipped because Council stopped before it could start.'
     } else {
         try {
             $result.Started = $true
-            $result.Reply = & $bridge -Provider $providerName -Mode $Mode -Task $providerTask -PreserveReplyWhitespace -TimeoutSeconds $timeouts[$providerName] @stopParameters
+            $result.Reply = & $bridge -Provider $providerName -Mode $Mode -Task $providerTask -PreserveReplyWhitespace -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification @stopParameters
             $result.Status = 'PASS'
             $result.ExecutionStatus = 'PASS'
         } catch {
-            $result.Error = $_.Exception.Message
+            $result.Error = 'Provider execution failed. Check the execution status and provider setup.'
             $data = $_.Exception.Data
             $result.ExecutionStatus = if ($data['ExecutionStatus']) { $data['ExecutionStatus'] } else { 'FAIL' }
+            if ($data['PolicyReason']) { $result.PolicyReason = $data['PolicyReason'] }
             if ($data['TimeoutScope']) { $result.TimeoutScope = $data['TimeoutScope'] }
             if ($data.Contains('Started')) { $result.Started = [bool]$data['Started'] }
         }
@@ -108,17 +113,21 @@ $results = foreach ($providerName in $Providers) {
 }
 
 $stop = Get-WorkstationStopReason @stopParameters
-$executionStatus = if ($stop.ExecutionStatus -eq 'CANCELLED' -or $results.ExecutionStatus -contains 'CANCELLED') {
+$executionStatus = if ($policy.Decision -ne 'ALLOW') {
+    'BLOCKED'
+} elseif ($stop.ExecutionStatus -eq 'CANCELLED' -or $results.ExecutionStatus -contains 'CANCELLED') {
     'CANCELLED'
 } elseif ($stop.ExecutionStatus -eq 'TIMEOUT' -or $results.ExecutionStatus -contains 'TIMEOUT') {
     'TIMEOUT'
+} elseif ($results.ExecutionStatus -contains 'BLOCKED') {
+    'BLOCKED'
 } elseif ($results.Status -contains 'FAIL') {
     'FAIL'
 } else {
     'PASS'
 }
 $status = if ($executionStatus -eq 'PASS') { 'PASS' } else { 'FAIL' }
-$final = @{ Status = $status; ExecutionStatus = $executionStatus }
+$final = @{ Status = $status; ExecutionStatus = $executionStatus; Policy = $policy; ContentStored = $false }
 if ($executionStatus -eq 'TIMEOUT') {
     $final.TimeoutScope = if ($stop.TimeoutScope -eq 'COUNCIL' -or $results.TimeoutScope -contains 'COUNCIL') { 'COUNCIL' } else { 'PROVIDER' }
 }
@@ -140,6 +149,7 @@ Add-TaskEvent 'task_completed' $final
     TimeoutScope = $final.TimeoutScope
     ValidationStatus = $validationStatus
     AcceptanceStatus = $acceptanceStatus
+    Policy = $policy
     LogPath = $logPath
     Results = $results
 } | ConvertTo-Json -Depth 5

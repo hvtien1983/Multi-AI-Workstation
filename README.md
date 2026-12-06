@@ -8,9 +8,9 @@ Cần PowerShell 7, GitHub Copilot CLI và một tài khoản có quyền dùng 
 
 ```powershell
 pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -SmokeTest
-pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Mode CONSULT -Task 'Compare JSON and Markdown for a shared task log.'
+pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Mode CONSULT -DataClassification PUBLIC -Task 'Compare JSON and Markdown for a shared task log.'
 pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Kilo -SmokeTest
-pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Kilo -Mode AUDIT -Task 'Review this sample API naming convention: use nouns for endpoints.'
+pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Kilo -Mode AUDIT -DataClassification SYNTHETIC -Task 'Review this sample API naming convention: use nouns for endpoints.'
 pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Antigravity -SmokeTest
 ```
 
@@ -33,7 +33,7 @@ Thay đổi giới hạn và đặt tệp tín hiệu hủy dành riêng cho lư
 ```powershell
 ./Invoke-WorkstationCouncil.ps1 -Providers Antigravity,Kilo -TimeoutSeconds 120 `
   -ProviderTimeoutSeconds @{ Antigravity = 45; Kilo = 60 } `
-  -CancellationFile "$env:TEMP/workstation-example.cancel" -Task 'Review a synthetic logging example.'
+  -CancellationFile "$env:TEMP/workstation-example.cancel" -DataClassification SYNTHETIC -Task 'Review a synthetic logging example.'
 ```
 
 Để hủy có kiểm soát, tạo tệp tín hiệu từ phiên PowerShell khác trên cùng PC.
@@ -47,6 +47,12 @@ Council giữ các phản hồi đã hoàn tất. Agent hết giờ riêng có t
 Mỗi lượt dùng Windows Job Object riêng để dọn tiến trình của agent. Giới hạn thời gian dừng việc thực thi. Thu hồi tiến trình và đọc phần đầu ra còn lại có thể thêm một khoảng dọn dẹp ngắn. Hủy qua tệp tín hiệu cho phép Council ghi sự kiện kết thúc. Tắt cưỡng bức tiến trình điều phối có thể để lại nhật ký thiếu `task_completed`. Nút Cancel của Codex Android cần nghiệm thu riêng.
 
 Chạy bộ thử không gọi provider bằng `pwsh -NoProfile -File ./tests/Test-TimeoutCancellation.ps1`.
+
+## Chính sách dữ liệu
+
+Khai báo `-DataClassification PUBLIC` hoặc `SYNTHETIC` trước khi gửi tác vụ ra ngoài. Bridge và Council mặc định là `UNKNOWN` và chặn các mức `INTERNAL`, `CONFIDENTIAL`, `SECRET`, `UNKNOWN` hoặc giá trị không hợp lệ. Smoke test chỉ gửi chuỗi mẫu cố định. Dấu hiệu thông tin xác thực hoặc tham chiếu tệp cục bộ có thể chặn cả đề bài đã được khai báo cho phép. Không gửi tệp đính kèm và không chuyển sang provider khác khi bị chặn.
+
+Với nhật ký mới, chỉ metadata được lưu. Prompt, phản hồi và lỗi thô không được ghi vào JSONL. Phản hồi được phép vẫn trả trong kết quả Council. Nhật ký cũ vẫn đọc được và có thể chứa nội dung. Thư mục tạm và quyền CLI giảm ngữ cảnh mặc định, chưa được kiểm chứng là ranh giới cấm provider đọc toàn bộ tệp hoặc kết nối đã cấu hình. Chỉ chạy với dữ liệu đã kiểm tra và provider đã được cấp phép.
 
 ## Toàn vẹn nhật ký Council
 
@@ -71,12 +77,12 @@ pwsh -NoProfile -File ./Test-Workstation.ps1 -IncludeAntigravity
 Từ PowerShell 7, gửi cùng một tác vụ mẫu cho các agent đã chọn:
 
 ```powershell
-./Invoke-WorkstationCouncil.ps1 -Mode AUDIT -Providers Copilot,Kilo,Antigravity -Task 'Review this example: use one JSON Lines log per task.'
+./Invoke-WorkstationCouncil.ps1 -Mode AUDIT -Providers Copilot,Kilo,Antigravity -DataClassification SYNTHETIC -Task 'Review this example: use one JSON Lines log per task.'
 ```
 
 Council chạy các agent độc lập với cùng nội dung. Codex đọc `Results` để đối chiếu nhận xét và tổng hợp cho người giao việc. Mặc định dùng Copilot và Kilo. Chỉ gửi tác vụ công khai hoặc tác vụ mẫu nếu danh sách có Kilo.
 
-Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục bộ và được Git bỏ qua. Nhật ký chứa nội dung tác vụ, chế độ, thời điểm UTC và kết quả của từng agent. Tiến trình Council ghi riêng mỗi tệp nên các lượt chạy đồng thời không cùng ghi một tệp. Khi một agent lỗi hoặc hết thời hạn riêng, Council giữ kết quả đã thu được và tiếp tục nếu cả lượt còn thời gian và chưa bị hủy. Council trả mã thoát `1` khi thực thi không thành công. Nếu tiến trình bị ngắt, tệp giữ các sự kiện đã ghi và có thể thiếu sự kiện `task_completed`.
+Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục bộ và được Git bỏ qua. Nhật ký mới ghi chế độ, thời điểm UTC, quyết định chính sách, trạng thái và số từ của từng agent nếu có. Tiến trình Council ghi riêng mỗi tệp nên các lượt chạy đồng thời không cùng ghi một tệp. Khi một agent lỗi hoặc hết thời hạn riêng, Council giữ kết quả đã thu được và tiếp tục nếu cả lượt còn thời gian và chưa bị hủy. Council trả mã thoát `1` khi thực thi không thành công. Nếu tiến trình bị ngắt, tệp giữ các sự kiện đã ghi và có thể thiếu sự kiện `task_completed`.
 
 | Thành phần | Trạng thái |
 | --- | --- |

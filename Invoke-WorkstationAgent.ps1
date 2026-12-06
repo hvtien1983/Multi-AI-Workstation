@@ -28,10 +28,28 @@ param(
     [string] $CancellationFile,
 
     [Parameter(DontShow)]
-    [long] $CouncilDeadlineTimestamp
+    [long] $CouncilDeadlineTimestamp,
+
+    [Parameter(ParameterSetName = 'Task')]
+    [string] $DataClassification = 'UNKNOWN'
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'WorkstationDataPolicy.ps1')
+$classification = if ($SmokeTest) { 'SYNTHETIC' } else { $DataClassification }
+$policy = Get-WorkstationDataDecision -Classification $classification -Text $Task
+if ($policy.Decision -ne 'ALLOW') {
+    $id = [guid]::NewGuid().ToString()
+    $directory = Join-Path $PSScriptRoot '.workstation/tasks'
+    $null = [IO.Directory]::CreateDirectory($directory)
+    Write-WorkstationTaskEvent -LogPath (Join-Path $directory "$id.jsonl") -TaskId $id -Type 'task_completed' -Data @{
+        Provider = $Provider; Started = $false; Status = 'FAIL'; ExecutionStatus = 'BLOCKED'; Policy = $policy; ContentStored = $false
+    }
+    $failure = [InvalidOperationException]::new("Data policy denied the request ($($policy.Reason)). TaskId: $id.")
+    $failure.Data['ExecutionStatus'] = 'BLOCKED'
+    $failure.Data['Started'] = $false
+    throw $failure
+}
 . (Join-Path $PSScriptRoot 'WorkstationProcess.ps1')
 if (-not $PSBoundParameters.ContainsKey('TimeoutSeconds')) {
     $TimeoutSeconds = Get-WorkstationProviderTimeout -Provider $Provider
@@ -88,7 +106,11 @@ try {
         $executable = $CopilotPath
         $nativeArguments = @('--no-auto-update', '--no-ask-user', '--no-custom-instructions', '--disable-builtin-mcps', '--available-tools=none', '--output-format', 'json', '-p', $prompt)
     }
-    $run = Invoke-WorkstationProcess -FilePath $executable -Arguments $nativeArguments -WorkingDirectory $scratch.FullName -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp
+    try {
+        $run = Invoke-WorkstationProcess -FilePath $executable -Arguments $nativeArguments -WorkingDirectory $scratch.FullName -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp
+    } catch {
+        throw "$Provider could not start or complete its isolated worker."
+    }
 } finally {
     if (Test-Path -LiteralPath $kiloConfig) {
         Remove-Item -LiteralPath $kiloConfig -ErrorAction SilentlyContinue
@@ -109,14 +131,14 @@ if ($run.ExitCode -ne 0) {
 }
 
 if ($Provider -eq 'Antigravity') {
-    $result = $run.Stdout | ConvertFrom-Json
+    try { $result = $run.Stdout | ConvertFrom-Json } catch { throw "$Provider returned invalid JSON." }
     if ($result.status -ne 'SUCCESS') {
         throw 'Antigravity CLI did not complete the request successfully.'
     }
     $reply = [string] $result.response
 } else {
     $messages = foreach ($line in ($run.Stdout -split '\r?\n')) {
-        $event = $line | ConvertFrom-Json
+        try { $event = $line | ConvertFrom-Json } catch { throw "$Provider returned invalid JSON." }
         if ($event.type -eq 'assistant.message' -and $event.data.content) {
             $event.data.content
         } elseif ($event.type -eq 'text' -and $event.part.text) {
@@ -133,5 +155,12 @@ if ([string]::IsNullOrWhiteSpace($reply)) {
 }
 if ($SmokeTest -and $reply -cne $expected) {
     throw "$Provider CLI returned an unexpected smoke-test response."
+}
+$outputPolicy = Get-WorkstationDataDecision -Classification $policy.Classification -Text $reply -Response
+if ($outputPolicy.Decision -ne 'ALLOW') {
+    $failure = [InvalidOperationException]::new("Provider output was withheld ($($outputPolicy.Reason)).")
+    $failure.Data['ExecutionStatus'] = 'BLOCKED'
+    $failure.Data['PolicyReason'] = $outputPolicy.Reason
+    throw $failure
 }
 $reply

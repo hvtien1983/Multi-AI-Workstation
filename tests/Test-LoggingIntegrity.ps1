@@ -14,7 +14,7 @@ function Assert-Check([bool] $Condition, [string] $Description) {
 
 try {
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
-    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs') {
+    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs','WorkstationDataPolicy.ps1') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     $fakeKilo = Join-Path $fixture 'node_modules/@kilocode/cli/bin'
@@ -22,6 +22,7 @@ try {
 
     $fakeSource = @'
 const provider = process.env.FIX001_PROVIDER;
+require('node:fs').appendFileSync(process.env.FIX001_STARTS, provider + '\n');
 if (process.env.FIX001_FAIL === provider) {
   process.exitCode = 9;
 } else {
@@ -39,7 +40,7 @@ if (process.env.FIX001_FAIL === provider) {
     Set-Content -LiteralPath (Join-Path $fixture 'kilo.cmd') -Value '@exit /b 90' -Encoding utf8NoBOM
 
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp)
+param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification)
 $env:FIX001_PROVIDER = $Provider
 $env:FIX001_SMOKE = [string] $SmokeTest.IsPresent
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Encoding utf8NoBOM -Value ($Provider + ':' + $Mode)
@@ -49,6 +50,7 @@ if ($SmokeTest) {
     $params.SmokeTest = $true
 } else {
     $params.Task = $Task
+    $params.DataClassification = $DataClassification
     $params.Mode = $Mode
     $params.PreserveReplyWhitespace = $PreserveReplyWhitespace
     if ($TimeoutSeconds) { $params.TimeoutSeconds = $TimeoutSeconds }
@@ -60,6 +62,7 @@ if ($SmokeTest) {
     Set-Content -LiteralPath (Join-Path $fixture 'Invoke-WorkstationAgent.ps1') -Value $proxy -Encoding utf8NoBOM
 
     $env:Path = "$fixture;$oldPath"
+    $env:FIX001_STARTS = Join-Path $fixture 'provider-starts.txt'
     Assert-Check ((Get-Command kilo.cmd -CommandType Application | Select-Object -First 1).Source -eq (Join-Path $fixture 'kilo.cmd')) 'Kilo resolves only to the local stub'
     [Text.Encoding]::RegisterProvider([Text.CodePagesEncodingProvider]::Instance)
     [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(437)
@@ -68,17 +71,17 @@ if ($SmokeTest) {
     $env:FIX001_REPLY = $sample
     $bridge = Join-Path $fixture 'Invoke-WorkstationAgent.ps1'
     foreach ($provider in 'Antigravity','Copilot','Kilo') {
-        $response = & $bridge -Provider $provider -Mode AUDIT -Task 'Synthetic fixture' -PreserveReplyWhitespace
+        $response = & $bridge -Provider $provider -Mode AUDIT -Task 'Synthetic fixture' -DataClassification SYNTHETIC -PreserveReplyWhitespace
         Assert-Check ([string]::Equals($response, $sample, [StringComparison]::Ordinal)) "$provider UTF-8 stdout under CP437"
         Assert-Check ([Console]::OutputEncoding.CodePage -eq 437) "$provider restores the console encoding"
     }
-    $legacyReply = & $bridge -Provider Copilot -Mode CONSULT -Task 'Legacy trim check'
+    $legacyReply = & $bridge -Provider Copilot -Mode CONSULT -Task 'Legacy trim check' -DataClassification PUBLIC
     Assert-Check ([string]::Equals($legacyReply, $sample.Trim(), [StringComparison]::Ordinal)) 'direct bridge keeps legacy trimming'
     Write-Output 'PASS: three native JSON paths retain exact Unicode while caller remains CP437'
 
     $council = Join-Path $fixture 'Invoke-WorkstationCouncil.ps1'
     $reader = Join-Path $fixture 'Read-WorkstationJournal.ps1'
-    $run = & $council -Mode AUDIT -Task 'Unicode round-trip' -Providers Copilot,Kilo,Antigravity | ConvertFrom-Json
+    $run = & $council -Mode AUDIT -Task 'Unicode round-trip' -DataClassification SYNTHETIC -Providers Copilot,Kilo,Antigravity | ConvertFrom-Json
     $journal = & $reader -Path $run.LogPath
     Assert-Check ($journal.IsComplete -and -not $journal.HasTruncatedTail -and $journal.Events.Count -eq 5) 'journal completeness'
     Assert-Check ($run.Status -eq 'PASS' -and $run.ValidationStatus -eq 'NOT TESTED' -and $run.AcceptanceStatus -eq 'NOT TESTED') 'legacy call preserves execution result'
@@ -86,9 +89,13 @@ if ($SmokeTest) {
     Assert-Check ($raw[0] -eq 123) 'UTF-8 without BOM'
     $null = $utf8.GetString($raw)
     foreach ($event in ($journal.Events | Where-Object Type -eq 'provider_completed')) {
-        Assert-Check ([string]::Equals($event.Data.Reply, $sample, [StringComparison]::Ordinal)) 'exact JSONL read-back'
+        Assert-Check (-not $event.Data.Contains('Reply')) 'provider reply excluded from journal'
+        Assert-Check ([string]::Equals(($run.Results | Where-Object Provider -eq $event.Data.Provider).Reply, $sample, [StringComparison]::Ordinal)) 'exact Unicode in returned response'
     }
-    Write-Output 'PASS: UTF-8 JSONL round-trip, including whitespace and line endings'
+    $legacyPath = Join-Path $fixture 'legacy.jsonl'
+    @{ Type = 'provider_completed'; Data = @{ Reply = $sample } } | ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath $legacyPath -Encoding utf8NoBOM
+    Assert-Check ([string]::Equals((& $reader -Path $legacyPath).Events[0].Data.Reply, $sample, [StringComparison]::Ordinal)) 'legacy UTF-8 reader preserves response exactly'
+    Write-Output 'PASS: Unicode round-trip, legacy reader and metadata-only journal'
 
     $tornPath = Join-Path $fixture 'torn.jsonl'
     $prefix = $utf8.GetBytes('{"Type":"task_started"}' + [char]10)
@@ -116,7 +123,7 @@ if ($SmokeTest) {
         $mode = $modes[$count - 199]
         $beforeCalls = @(Get-Content -LiteralPath (Join-Path $fixture 'calls.txt')).Count
         $global:LASTEXITCODE = 0
-        $result = & $council -Mode $mode -Task 'Length fixture' -MaxResponseWords 200 | ConvertFrom-Json
+        $result = & $council -Mode $mode -Task 'Length fixture' -DataClassification SYNTHETIC -MaxResponseWords 200 | ConvertFrom-Json
         $exitCode = $LASTEXITCODE
         $expected = if ($count -le 200) { 'PASS' } else { 'FAIL' }
         $log = & $reader -Path $result.LogPath
@@ -134,7 +141,7 @@ if ($SmokeTest) {
 
     $env:FIX001_FAIL = 'Copilot'
     $global:LASTEXITCODE = 0
-    $mixed = & $council -Task 'Failed execution fixture' -MaxResponseWords 500 | ConvertFrom-Json
+    $mixed = & $council -Task 'Failed execution fixture' -DataClassification SYNTHETIC -MaxResponseWords 500 | ConvertFrom-Json
     $exitCode = $LASTEXITCODE
     Assert-Check ($exitCode -eq 1 -and $mixed.Status -eq 'FAIL' -and $mixed.ValidationStatus -eq 'NOT TESTED' -and $mixed.AcceptanceStatus -eq 'FAIL') 'execution failure retains exit 1'
     Assert-Check ($mixed.Results[0].Status -eq 'FAIL' -and $mixed.Results[1].Status -eq 'PASS') 'agent after failed execution still runs'
@@ -142,10 +149,51 @@ if ($SmokeTest) {
     $smoke = & (Join-Path $fixture 'Test-Workstation.ps1') -IncludeAntigravity | ConvertFrom-Json
     Assert-Check ($smoke.Count -eq 3 -and @($smoke | Where-Object Status -eq PASS).Count -eq 3) 'existing smoke tests pass with local fixtures'
     Write-Output 'PASS: failure keeps exit 1; all three legacy smoke paths pass'
+    $blockedText = 'DATA_POLICY_FIXTURE_NEVER_WRITE'
+    $providerStarts = Join-Path $fixture 'provider-starts.txt'
+    $startCount = @(Get-Content -LiteralPath $providerStarts).Count
+    $proxyCount = @(Get-Content -LiteralPath (Join-Path $fixture 'calls.txt')).Count
+    foreach ($classification in 'UNKNOWN','INTERNAL','CONFIDENTIAL','SECRET','invalid','') {
+        $options = @{ Providers = @('Copilot','Kilo'); Task = $blockedText }
+        if ($classification) { $options.DataClassification = $classification }
+        $global:LASTEXITCODE = 0
+        $denied = & $council @options | ConvertFrom-Json
+        Assert-Check ($LASTEXITCODE -eq 1 -and $denied.ExecutionStatus -eq 'BLOCKED' -and $denied.Policy.Decision -eq 'DENY') "Council blocks classification [$classification]"
+        Assert-Check (-not ($denied.Results.Started -contains $true)) 'blocked Council starts no provider'
+        $journal = & $reader -Path $denied.LogPath
+        Assert-Check ($journal.IsComplete -and $journal.Events[-1].Data.Policy.Decision -eq 'DENY') 'record blocked decision'
+    }
+    Assert-Check (@(Get-Content -LiteralPath (Join-Path $fixture 'calls.txt')).Count -eq $proxyCount) 'blocked Council never dispatches Bridge'
+    $fake = Join-Path $fixture 'fake-cli.cmd'
+    $real = Join-Path $fixture 'RealBridge.ps1'
+    $cases = @(
+        @{ Text = $blockedText; Level = 'UNKNOWN'; Reason = 'CLASSIFICATION_NOT_ALLOWED' },
+        @{ Text = ('password: ' + $blockedText); Level = 'PUBLIC'; Reason = 'CREDENTIAL_PATTERN' },
+        @{ Text = ('See ./local/' + $blockedText + '.txt'); Level = 'SYNTHETIC'; Reason = 'LOCAL_FILE_REFERENCE' }
+    )
+    foreach ($case in $cases) {
+        try {
+            $null = & $real -Provider Copilot -CopilotPath $fake -Task $case.Text -DataClassification $case.Level
+            throw 'Direct Bridge unexpectedly allowed the prompt.'
+        } catch {
+            Assert-Check ($_.Exception.Data['ExecutionStatus'] -eq 'BLOCKED' -and $_.Exception.Message.Contains($case.Reason) -and -not $_.Exception.Message.Contains($blockedText)) 'direct Bridge fails closed with safe diagnostic'
+        }
+    }
+    Assert-Check (@(Get-Content -LiteralPath $providerStarts).Count -eq $startCount) 'blocked requests never start a native fixture'
+    $journalFiles = Get-ChildItem -LiteralPath (Join-Path $fixture '.workstation/tasks') -File
+    Assert-Check (-not ($journalFiles | Select-String -SimpleMatch $blockedText -Quiet | Where-Object {$_})) 'blocked contents absent from all logs'
+    $env:FIX001_REPLY = 'password: FAKE_ONLY_RESPONSE_MARKER'
+    try {
+        $null = & $bridge -Provider Copilot -Mode AUDIT -Task 'Synthetic output screening' -DataClassification SYNTHETIC
+        throw 'Credential-like response unexpectedly returned.'
+    } catch {
+        Assert-Check ($_.Exception.Data['PolicyReason'] -eq 'CREDENTIAL_PATTERN' -and -not $_.Exception.Message.Contains('FAKE_ONLY_RESPONSE_MARKER')) 'credential-like fixture reply withheld'
+    }
+    Write-Output 'PASS: classification matrix, direct bypass prevention, safe logs and credential-like output screening'
 } finally {
     [Console]::OutputEncoding = $oldEncoding
     $env:Path = $oldPath
-    foreach ($key in 'FIX001_PROVIDER','FIX001_SMOKE','FIX001_REPLY','FIX001_FAIL') {
+    foreach ($key in 'FIX001_PROVIDER','FIX001_SMOKE','FIX001_REPLY','FIX001_FAIL','FIX001_STARTS') {
         Remove-Item "Env:$key" -ErrorAction SilentlyContinue
     }
     $tempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar

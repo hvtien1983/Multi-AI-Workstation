@@ -1,6 +1,6 @@
 # Multi-AI Workstation — Trạng thái ngày 06/12/2026
 
-Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline BASELINE-002 chứa FIX-001 và tài liệu cập nhật trong working tree cục bộ, đang chờ Project Owner phê duyệt commit.
+Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline cục bộ là b369c6a (HARDENING-001). HARDENING-002 đang chờ phê duyệt commit riêng.
 
 ## Đã kiểm chứng
 
@@ -18,6 +18,14 @@ Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983
 | AND-20261206-002 | Execution PASS, Acceptance FAIL | Gemini và Kilo trả kết quả. Nhật ký sai dấu tiếng Việt và Gemini vượt 200 từ. |
 | FIX-001 | Local Regression PASS | Sửa giải mã stdout UTF-8, xác minh dữ liệu qua JSONL, phát hiện đuôi ghi dở và tách ba lớp trạng thái. Hồi quy được chạy lại trong BASELINE-002. |
 | AND-20261206-003 | AND-01C PASS, SKILL-02 PASS | Phiên Android mới dùng skill để chạy Council. Gemini 181 từ, Kilo 140 từ. Cả hai trong giới hạn 200 từ và khớp từng ký tự với JSONL. Đủ bốn sự kiện và exit 0. |
+
+## Trạng thái HARDENING-002
+
+| Tiêu chí | Trạng thái | Bằng chứng |
+| --- | --- | --- |
+| SEC-02 | LOCAL PASS | CLI giả lập xác nhận phân loại bị chặn không khởi động provider. |
+| SEC-03 | NOT TESTED | Chưa kiểm chứng cô lập tệp, MCP và connector với provider thật. |
+| LOG-03 | FAIL | Nhật ký mới chỉ lưu metadata. ACL thật còn kế thừa quyền đọc rộng và chưa có thời hạn lưu. |
 
 ## Giới hạn đã biết
 

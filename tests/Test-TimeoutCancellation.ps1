@@ -100,18 +100,18 @@ if (mode === 'idle') {
 }
 '@
     Set-Content -LiteralPath $fixtureScript -Value $source -Encoding utf8NoBOM
-    foreach ($name in 'WorkstationProcess.ps1','WorkstationProcessJob.cs','Invoke-WorkstationCouncil.ps1','Read-WorkstationJournal.ps1') {
+    foreach ($name in 'WorkstationProcess.ps1','WorkstationProcessJob.cs','Invoke-WorkstationCouncil.ps1','Read-WorkstationJournal.ps1','WorkstationDataPolicy.ps1') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
     Set-Content -LiteralPath (Join-Path $fixture 'fake-cli.cmd') -Value @('@echo off', ('"{0}" "%~dp0fixture.cjs"' -f $node)) -Encoding utf8NoBOM
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp)
+param($Provider, $Mode, $Task, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification)
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Value $Provider -Encoding utf8NoBOM
 if ($Provider -notin 'Antigravity','Copilot') { throw 'Unexpected provider in offline fixture.' }
 $env:WORKSTATION_FAKE_PROVIDER = $Provider
 $fake = Join-Path $PSScriptRoot 'fake-cli.cmd'
-& (Join-Path $PSScriptRoot 'RealBridge.ps1') -Provider $Provider -Mode $Mode -Task $Task -PreserveReplyWhitespace:$PreserveReplyWhitespace -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp -CopilotPath $fake -AntigravityPath $fake
+& (Join-Path $PSScriptRoot 'RealBridge.ps1') -Provider $Provider -Mode $Mode -Task $Task -DataClassification $DataClassification -PreserveReplyWhitespace:$PreserveReplyWhitespace -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp -CopilotPath $fake -AntigravityPath $fake
 '@
     Set-Content -LiteralPath (Join-Path $fixture 'Invoke-WorkstationAgent.ps1') -Value $proxy -Encoding utf8NoBOM
 
@@ -143,7 +143,7 @@ $fake = Join-Path $PSScriptRoot 'fake-cli.cmd'
         $callsFile = Join-Path $fixture 'calls.txt'
         $before = @(Get-Content -LiteralPath $callsFile -ErrorAction SilentlyContinue).Count
         $global:LASTEXITCODE = 0
-        $result = & $council -Task 'Synthetic timeout acceptance' -Providers $Providers -TimeoutSeconds $Timeout -ProviderTimeoutSeconds $ProviderTimeouts -CancellationFile $CancelPath -MaxResponseWords 30 | ConvertFrom-Json
+        $result = & $council -Task 'Synthetic timeout acceptance' -DataClassification SYNTHETIC -Providers $Providers -TimeoutSeconds $Timeout -ProviderTimeoutSeconds $ProviderTimeouts -CancellationFile $CancelPath -MaxResponseWords 30 | ConvertFrom-Json
         $code = $LASTEXITCODE
         $journal = & $reader -Path $result.LogPath
         $newCalls = @(Get-Content -LiteralPath $callsFile | Select-Object -Skip $before)
