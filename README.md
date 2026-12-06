@@ -16,9 +16,37 @@ pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Antigravity -Smoke
 
 Kilo cần Node.js và `npm install -g @kilocode/cli`. Script chọn `kilo/kilo-auto/free` cho cả phản hồi chính và tác vụ nền. Chỉ gửi dữ liệu công khai hoặc dữ liệu mẫu qua Kilo Auto Free do nhà cung cấp mô hình có thể giữ prompt. [Chính sách sử dụng Kilo Auto Free](https://kilo.ai/docs/getting-started/using-kilo-for-free)
 
-Antigravity cần CLI `agy` và tài khoản Google có quyền sử dụng Gemini. Script chọn `gemini-4-hydrogen-low`, chạy ở chế độ lập kế hoạch trong thư mục tạm và giới hạn lượt gọi ở 45 giây. Kiểm tra hạn mức bằng `agy usage`. [Tài liệu Antigravity CLI](https://antigravity.google/docs/cli/headless/)
+Antigravity cần CLI `agy` và tài khoản Google có quyền sử dụng Gemini. Script chọn `gemini-4-hydrogen-low`, chạy ở chế độ lập kế hoạch trong thư mục tạm. Workstation đặt giới hạn mặc định 45 giây. Kiểm tra hạn mức bằng `agy usage`. [Tài liệu Antigravity CLI](https://antigravity.google/docs/cli/headless/)
 
 Lệnh trả lời qua stdout và báo lỗi nếu CLI thoát thất bại hoặc thiếu phản hồi. `CONSULT`, `RESEARCH` và `AUDIT` dùng chỉ dẫn theo vai trò. Muốn lấy nhiều ý kiến, gọi cùng một tác vụ mẫu với từng nhà cung cấp và để Codex đối chiếu kết quả. Repo công khai chỉ chứa mã và ví dụ tổng hợp.
+
+## Timeout và hủy tác vụ trên Windows
+
+| Phạm vi | Mặc định | Tham số |
+| --- | --- | --- |
+| Copilot và Kilo | 60 giây mỗi agent | Bridge: `-TimeoutSeconds`. Council: `-ProviderTimeoutSeconds`. |
+| Antigravity | 45 giây mỗi agent | Giữ cửa sổ 45 giây của MVP với giới hạn do Workstation kiểm soát. |
+| Toàn Council | 150 giây | Council: `-TimeoutSeconds`. Agent đang chạy dùng thời hạn gần nhất. |
+
+Thay đổi giới hạn và đặt tệp tín hiệu hủy dành riêng cho lượt chạy khi cần. Giữ đường dẫn này chưa tồn tại lúc bắt đầu.
+
+```powershell
+./Invoke-WorkstationCouncil.ps1 -Providers Antigravity,Kilo -TimeoutSeconds 120 `
+  -ProviderTimeoutSeconds @{ Antigravity = 45; Kilo = 60 } `
+  -CancellationFile "$env:TEMP/workstation-example.cancel" -Task 'Review a synthetic logging example.'
+```
+
+Để hủy có kiểm soát, tạo tệp tín hiệu từ phiên PowerShell khác trên cùng PC.
+
+```powershell
+New-Item -ItemType File -Path "$env:TEMP/workstation-example.cancel"
+```
+
+Council giữ các phản hồi đã hoàn tất. Agent hết giờ riêng có thể được theo sau bởi agent khác nếu Council còn thời gian. Khi hết giờ của Council hoặc có tín hiệu hủy, các agent còn lại được ghi `Started: false` và không chạy. `ExecutionStatus` phân biệt `PASS`, `FAIL`, `TIMEOUT` và `CANCELLED`. `TimeoutScope` phân biệt `PROVIDER` với `COUNCIL`. `Status` và mã thoát `0/1` giữ hợp đồng cũ. Không tự gọi lại agent.
+
+Mỗi lượt dùng Windows Job Object riêng để dọn tiến trình của agent. Giới hạn thời gian dừng việc thực thi. Thu hồi tiến trình và đọc phần đầu ra còn lại có thể thêm một khoảng dọn dẹp ngắn. Hủy qua tệp tín hiệu cho phép Council ghi sự kiện kết thúc. Tắt cưỡng bức tiến trình điều phối có thể để lại nhật ký thiếu `task_completed`. Nút Cancel của Codex Android cần nghiệm thu riêng.
+
+Chạy bộ thử không gọi provider bằng `pwsh -NoProfile -File ./tests/Test-TimeoutCancellation.ps1`.
 
 ## Toàn vẹn nhật ký Council
 
@@ -48,7 +76,7 @@ Từ PowerShell 7, gửi cùng một tác vụ mẫu cho các agent đã chọn:
 
 Council chạy các agent độc lập với cùng nội dung. Codex đọc `Results` để đối chiếu nhận xét và tổng hợp cho người giao việc. Mặc định dùng Copilot và Kilo. Chỉ gửi tác vụ công khai hoặc tác vụ mẫu nếu danh sách có Kilo.
 
-Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục bộ và được Git bỏ qua. Nhật ký chứa nội dung tác vụ, chế độ, thời điểm UTC và kết quả của từng agent. Tiến trình Council ghi riêng mỗi tệp nên các lượt chạy đồng thời không cùng ghi một tệp. Khi một agent lỗi, Council tiếp tục gọi các agent còn lại, giữ kết quả đã thu được và trả mã thoát `1`. Nếu tiến trình bị ngắt, tệp giữ các sự kiện đã ghi và có thể thiếu sự kiện `task_completed`.
+Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục bộ và được Git bỏ qua. Nhật ký chứa nội dung tác vụ, chế độ, thời điểm UTC và kết quả của từng agent. Tiến trình Council ghi riêng mỗi tệp nên các lượt chạy đồng thời không cùng ghi một tệp. Khi một agent lỗi hoặc hết thời hạn riêng, Council giữ kết quả đã thu được và tiếp tục nếu cả lượt còn thời gian và chưa bị hủy. Council trả mã thoát `1` khi thực thi không thành công. Nếu tiến trình bị ngắt, tệp giữ các sự kiện đã ghi và có thể thiếu sự kiện `task_completed`.
 
 | Thành phần | Trạng thái |
 | --- | --- |

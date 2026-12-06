@@ -20,11 +20,25 @@ param(
     [string] $AntigravityPath = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'agy/bin/agy.exe'),
 
     [Parameter(ParameterSetName = 'Task')]
-    [switch] $PreserveReplyWhitespace
+    [switch] $PreserveReplyWhitespace,
+
+    [ValidateRange(1, 86400)]
+    [int] $TimeoutSeconds,
+
+    [string] $CancellationFile,
+
+    [Parameter(DontShow)]
+    [long] $CouncilDeadlineTimestamp
 )
 
 $ErrorActionPreference = 'Stop'
-$PSNativeCommandUseErrorActionPreference = $false
+. (Join-Path $PSScriptRoot 'WorkstationProcess.ps1')
+if (-not $PSBoundParameters.ContainsKey('TimeoutSeconds')) {
+    $TimeoutSeconds = Get-WorkstationProviderTimeout -Provider $Provider
+}
+if ($CancellationFile) {
+    $CancellationFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CancellationFile)
+}
 
 if ($Provider -eq 'Copilot') {
     if (-not (Test-Path -LiteralPath $CopilotPath -PathType Leaf)) {
@@ -62,44 +76,46 @@ $prompt = if ($SmokeTest) {
 $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
 $kiloConfig = Join-Path $scratch.FullName 'kilo.json'
 try {
-    Push-Location -LiteralPath $scratch.FullName
-    $previousConsoleEncoding = [Console]::OutputEncoding
-    try {
-        # PowerShell decodes native stdout using Console.OutputEncoding.
-        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-        if ($Provider -eq 'Kilo') {
-            '{"permission":"deny","model":"kilo/kilo-auto/free","small_model":"kilo/kilo-auto/free","share":"disabled"}' |
-                Set-Content -LiteralPath $kiloConfig -Encoding utf8
-            $events = & $node.Source $kiloEntry run --dir $scratch.FullName --pure --agent plan --model kilo/kilo-auto/free --format json -- $prompt
-        } elseif ($Provider -eq 'Antigravity') {
-            $events = & $AntigravityPath --sandbox --mode plan --model gemini-4-hydrogen-low --print-timeout 45s --output-format json -p $prompt
-        } else {
-            $events = & $CopilotPath --no-auto-update --no-ask-user --no-custom-instructions --disable-builtin-mcps --available-tools=none --output-format json -p $prompt
-        }
-        $exitCode = $LASTEXITCODE
-    } finally {
-        [Console]::OutputEncoding = $previousConsoleEncoding
-        Pop-Location
+    if ($Provider -eq 'Kilo') {
+        '{"permission":"deny","model":"kilo/kilo-auto/free","small_model":"kilo/kilo-auto/free","share":"disabled"}' |
+            Set-Content -LiteralPath $kiloConfig -Encoding utf8
+        $executable = $node.Source
+        $nativeArguments = @($kiloEntry, 'run', '--dir', $scratch.FullName, '--pure', '--agent', 'plan', '--model', 'kilo/kilo-auto/free', '--format', 'json', '--', $prompt)
+    } elseif ($Provider -eq 'Antigravity') {
+        $executable = $AntigravityPath
+        $nativeArguments = @('--sandbox', '--mode', 'plan', '--model', 'gemini-4-hydrogen-low', '--output-format', 'json', '-p', $prompt)
+    } else {
+        $executable = $CopilotPath
+        $nativeArguments = @('--no-auto-update', '--no-ask-user', '--no-custom-instructions', '--disable-builtin-mcps', '--available-tools=none', '--output-format', 'json', '-p', $prompt)
     }
+    $run = Invoke-WorkstationProcess -FilePath $executable -Arguments $nativeArguments -WorkingDirectory $scratch.FullName -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp
 } finally {
     if (Test-Path -LiteralPath $kiloConfig) {
-        Remove-Item -LiteralPath $kiloConfig
+        Remove-Item -LiteralPath $kiloConfig -ErrorAction SilentlyContinue
     }
-    Remove-Item -LiteralPath $scratch.FullName
+    Remove-Item -LiteralPath $scratch.FullName -ErrorAction SilentlyContinue
 }
 
-if ($exitCode -ne 0) {
-    throw "$Provider CLI exited with code $exitCode. Check CLI authentication and usage limits."
+if ($run.ExecutionStatus -in 'TIMEOUT', 'CANCELLED') {
+    $reason = if ($run.TimeoutScope) { "$($run.ExecutionStatus) ($($run.TimeoutScope))" } else { $run.ExecutionStatus }
+    $failure = [InvalidOperationException]::new("$Provider execution stopped: $reason.")
+    $failure.Data['ExecutionStatus'] = $run.ExecutionStatus
+    $failure.Data['TimeoutScope'] = $run.TimeoutScope
+    $failure.Data['Started'] = $run.Started
+    throw $failure
+}
+if ($run.ExitCode -ne 0) {
+    throw "$Provider CLI exited with code $($run.ExitCode). Check CLI authentication and usage limits."
 }
 
 if ($Provider -eq 'Antigravity') {
-    $result = ($events -join "`n") | ConvertFrom-Json
+    $result = $run.Stdout | ConvertFrom-Json
     if ($result.status -ne 'SUCCESS') {
         throw 'Antigravity CLI did not complete the request successfully.'
     }
     $reply = [string] $result.response
 } else {
-    $messages = foreach ($line in $events) {
+    $messages = foreach ($line in ($run.Stdout -split '\r?\n')) {
         $event = $line | ConvertFrom-Json
         if ($event.type -eq 'assistant.message' -and $event.data.content) {
             $event.data.content

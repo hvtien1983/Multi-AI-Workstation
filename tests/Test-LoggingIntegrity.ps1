@@ -14,7 +14,7 @@ function Assert-Check([bool] $Condition, [string] $Description) {
 
 try {
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
-    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1') {
+    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     $fakeKilo = Join-Path $fixture 'node_modules/@kilocode/cli/bin'
@@ -39,7 +39,7 @@ if (process.env.FIX001_FAIL === provider) {
     Set-Content -LiteralPath (Join-Path $fixture 'kilo.cmd') -Value '@exit /b 90' -Encoding utf8NoBOM
 
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace)
+param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp)
 $env:FIX001_PROVIDER = $Provider
 $env:FIX001_SMOKE = [string] $SmokeTest.IsPresent
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Encoding utf8NoBOM -Value ($Provider + ':' + $Mode)
@@ -51,6 +51,9 @@ if ($SmokeTest) {
     $params.Task = $Task
     $params.Mode = $Mode
     $params.PreserveReplyWhitespace = $PreserveReplyWhitespace
+    if ($TimeoutSeconds) { $params.TimeoutSeconds = $TimeoutSeconds }
+    $params.CancellationFile = $CancellationFile
+    $params.CouncilDeadlineTimestamp = $CouncilDeadlineTimestamp
 }
 & (Join-Path $PSScriptRoot 'RealBridge.ps1') @params
 '@
@@ -71,7 +74,7 @@ if ($SmokeTest) {
     }
     $legacyReply = & $bridge -Provider Copilot -Mode CONSULT -Task 'Legacy trim check'
     Assert-Check ([string]::Equals($legacyReply, $sample.Trim(), [StringComparison]::Ordinal)) 'direct bridge keeps legacy trimming'
-    Write-Output 'PASS: three native JSON paths retain exact Unicode and restore CP437'
+    Write-Output 'PASS: three native JSON paths retain exact Unicode while caller remains CP437'
 
     $council = Join-Path $fixture 'Invoke-WorkstationCouncil.ps1'
     $reader = Join-Path $fixture 'Read-WorkstationJournal.ps1'
