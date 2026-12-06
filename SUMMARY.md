@@ -1,6 +1,6 @@
 # Multi-AI Workstation — Trạng thái ngày 06/12/2026
 
-Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline cục bộ là b369c6a (HARDENING-001). HARDENING-002 đang chờ phê duyệt commit riêng.
+Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline cục bộ đã commit là 07f291c (HARDENING-002). Đã triển khai HARDENING-002B trên PC và đang chờ Project Owner nghiệm thu.
 
 ## Đã kiểm chứng
 
@@ -25,7 +25,7 @@ Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983
 | --- | --- | --- |
 | SEC-02 | LOCAL PASS | CLI giả lập xác nhận phân loại bị chặn không khởi động provider. |
 | SEC-03 | NOT TESTED | Chưa kiểm chứng cô lập tệp, MCP và connector với provider thật. |
-| LOG-03 | FAIL | Nhật ký mới chỉ lưu metadata. ACL thật còn kế thừa quyền đọc rộng và chưa có thời hạn lưu. |
+| LOG-03 | Chưa đạt toàn phần | DACL thực tế trên hai cây đã được thu hẹp. Tài khoản vận hành đọc/ghi được với token hiện tại. Retention metadata 30 ngày đã áp dụng ở chế độ dry-run. Từ chối truy cập bằng tài khoản ngoài danh sách: NOT TESTED. |
 
 ## Giới hạn đã biết
 

@@ -98,3 +98,9 @@ Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục b
 FIX-001 đã qua hồi quy cục bộ. Lượt Council Android sau sửa có hai phản hồi giữ nguyên Unicode khi đọc lại JSONL và đều trong giới hạn 200 từ. [SUMMARY.md](SUMMARY.md) ghi kết quả từng lượt và những phần còn chờ. Kết quả này chỉ áp dụng phạm vi đã thử, còn toàn bộ MVP chưa được nghiệm thu.
 
 Chạy lại hồi quy cục bộ bằng `pwsh -NoProfile -File ./tests/Test-LoggingIntegrity.ps1`. Bộ thử dùng chương trình giả lập và không gọi nhà cung cấp.
+
+## Quyền truy cập và thời hạn lưu nhật ký
+
+Trên PC vận hành, Windows giới hạn hai cây `.workstation/tasks` và `.workstation/reports` cho tài khoản vận hành (Modify), SYSTEM và Administrators (FullControl). Hai thư mục gốc ngừng nhận quyền từ thư mục cha. Tệp và thư mục con kế thừa từ gốc tương ứng.
+
+Chạy `pwsh -NoProfile -File ./Get-WorkstationJournalRetention.ps1` để liệt kê nhật ký metadata đủ điều kiện từ 30 ngày kể từ `task_completed`. Lệnh chạy dry-run. Nhật ký lịch sử có nội dung, bản ghi chưa hoàn tất và báo cáo nghiệm thu nằm ngoài chính sách này.
