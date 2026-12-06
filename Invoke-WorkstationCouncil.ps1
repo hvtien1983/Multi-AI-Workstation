@@ -30,6 +30,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WorkstationProcess.ps1')
+. (Join-Path $PSScriptRoot 'WorkstationTaskControl.ps1')
 . (Join-Path $PSScriptRoot 'WorkstationDataPolicy.ps1')
 . (Join-Path $PSScriptRoot 'WorkstationOutputConstraints.ps1')
 $constraints = Resolve-WorkstationOutputConstraints -Task $Task -Constraints $OutputConstraints -HasConstraints:($PSBoundParameters.ContainsKey('OutputConstraints')) -LegacyMaxWords $MaxResponseWords -HasLegacyMax:($PSBoundParameters.ContainsKey('MaxResponseWords'))
@@ -56,7 +57,6 @@ if ($CancellationFile) {
     $CancellationFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CancellationFile)
 }
 $deadline = [Diagnostics.Stopwatch]::GetTimestamp() + ([long]$TimeoutSeconds * [Diagnostics.Stopwatch]::Frequency)
-$stopParameters = @{ CancellationFile = $CancellationFile; CouncilDeadlineTimestamp = $deadline }
 $bridge = Join-Path $PSScriptRoot 'Invoke-WorkstationAgent.ps1'
 $logDirectory = Join-Path $PSScriptRoot '.workstation/tasks'
 $null = [IO.Directory]::CreateDirectory($logDirectory)
@@ -77,70 +77,104 @@ function Add-TaskEvent {
     Write-WorkstationTaskEvent -LogPath $logPath -TaskId $taskId -Type $Type -Data $metadata
 }
 
-Add-TaskEvent 'task_started' $taskData
-$results = foreach ($providerName in $Providers) {
-    $stop = Get-WorkstationStopReason @stopParameters
-    $result = @{ Provider = $providerName; Status = 'FAIL'; ValidationStatus = 'NOT TESTED'; Started = $false }
-    if ($constraints) { $result.OutputConstraints = $constraints }
-    if ($policy.Decision -ne 'ALLOW') {
-        $result.ExecutionStatus = 'BLOCKED'
-        $result.PolicyReason = $policy.Reason
-        $result.Error = "Data policy denied the request ($($policy.Reason))."
-    } elseif ($stop) {
-        $result.ExecutionStatus = $stop.ExecutionStatus
-        $result.TimeoutScope = $stop.TimeoutScope
-        $result.Error = 'Provider skipped because Council stopped before it could start.'
-    } else {
-        $preflight = $null
-        try {
-            $result.Started = $true
-            $result = & $bridge -Provider $providerName -Mode $Mode -Task $Task -AsResult -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification -PreflightPath $PreflightPath -PreflightResult ([ref]$preflight) @stopParameters @constraintParameters
-        } catch {
-            $result.Error = 'Provider execution failed. Check the execution status and provider setup.'
-            $data = $_.Exception.Data
-            $result.ExecutionStatus = if ($data['ExecutionStatus']) { $data['ExecutionStatus'] } else { 'FAIL' }
-            if ($data['PolicyReason']) { $result.PolicyReason = $data['PolicyReason'] }
-            if ($data['TimeoutScope']) { $result.TimeoutScope = $data['TimeoutScope'] }
-            if ($data.Contains('Started')) { $result.Started = [bool]$data['Started'] }
-        }
-        if ($preflight) { $result.Preflight = $preflight }
-    }
-    $result.AcceptanceStatus = if ($result.Status -eq 'FAIL') { 'FAIL' } else { $result.ValidationStatus }
-    Add-TaskEvent 'provider_completed' $result
-    $result
+$gate = Enter-WorkstationTaskGate $taskId
+$lease = $null
+try {
+    $paths = Get-WorkstationControlPaths -TaskId $taskId -Create
+    $lease = [IO.File]::Open($paths.Lease, [IO.FileMode]::CreateNew,
+        [IO.FileAccess]::Write, [IO.FileShare]::Read)
+    $metadata = @{ TaskId = $taskId; StartedAtUtc = [datetimeoffset]::UtcNow } | ConvertTo-Json -Compress
+    $lease.Write([Text.Encoding]::UTF8.GetBytes($metadata))
+    $lease.Flush()
+    Add-TaskEvent 'task_started' $taskData
+} catch {
+    if ($lease) { $lease.Dispose() }
+    throw
+} finally {
+    $gate.ReleaseMutex()
+    $gate.Dispose()
 }
 
-$stop = Get-WorkstationStopReason @stopParameters
-$executionStatus = if ($policy.Decision -ne 'ALLOW') {
-    'BLOCKED'
-} elseif ($stop.ExecutionStatus -eq 'CANCELLED' -or $results.ExecutionStatus -contains 'CANCELLED') {
-    'CANCELLED'
-} elseif ($stop.ExecutionStatus -eq 'TIMEOUT' -or $results.ExecutionStatus -contains 'TIMEOUT') {
-    'TIMEOUT'
-} elseif ($results.ExecutionStatus -contains 'BLOCKED') {
-    'BLOCKED'
-} elseif ($results.Status -contains 'FAIL') {
-    'FAIL'
-} else {
-    'PASS'
+$signals = @($paths.Signal)
+if ($CancellationFile) { $signals += $CancellationFile }
+$stopParameters = @{ CancellationFile = $signals; CouncilDeadlineTimestamp = $deadline }
+try {
+    [Console]::Error.WriteLine("Workstation Council TaskId: $taskId")
+    $results = foreach ($providerName in $Providers) {
+        $stop = Get-WorkstationStopReason @stopParameters
+        $result = @{ Provider = $providerName; Status = 'FAIL'; ValidationStatus = 'NOT TESTED'; Started = $false }
+        if ($constraints) { $result.OutputConstraints = $constraints }
+        if ($policy.Decision -ne 'ALLOW') {
+            $result.ExecutionStatus = 'BLOCKED'
+            $result.PolicyReason = $policy.Reason
+            $result.Error = "Data policy denied the request ($($policy.Reason))."
+        } elseif ($stop) {
+            $result.ExecutionStatus = $stop.ExecutionStatus
+            $result.TimeoutScope = $stop.TimeoutScope
+            $result.Error = 'Provider skipped because Council stopped before it could start.'
+        } else {
+            $preflight = $null
+            try {
+                $result.Started = $true
+                $result = & $bridge -Provider $providerName -Mode $Mode -Task $Task -AsResult -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification -PreflightPath $PreflightPath -PreflightResult ([ref]$preflight) @stopParameters @constraintParameters
+            } catch {
+                $result.Error = 'Provider execution failed. Check the execution status and provider setup.'
+                $data = $_.Exception.Data
+                $result.ExecutionStatus = if ($data['ExecutionStatus']) { $data['ExecutionStatus'] } else { 'FAIL' }
+                if ($data['PolicyReason']) { $result.PolicyReason = $data['PolicyReason'] }
+                if ($data['TimeoutScope']) { $result.TimeoutScope = $data['TimeoutScope'] }
+                if ($data.Contains('Started')) { $result.Started = [bool]$data['Started'] }
+            }
+            if ($preflight) { $result.Preflight = $preflight }
+        }
+        $result.AcceptanceStatus = if ($result.Status -eq 'FAIL') { 'FAIL' } else { $result.ValidationStatus }
+        Add-TaskEvent 'provider_completed' $result
+        $result
+    }
+
+    # Serialize the final stop check and terminal event with the cancellation controller.
+    $gate = Enter-WorkstationTaskGate $taskId
+    try {
+        $stop = Get-WorkstationStopReason @stopParameters
+        $executionStatus = if ($policy.Decision -ne 'ALLOW') {
+            'BLOCKED'
+        } elseif ($stop.ExecutionStatus -eq 'CANCELLED' -or $results.ExecutionStatus -contains 'CANCELLED') {
+            'CANCELLED'
+        } elseif ($stop.ExecutionStatus -eq 'TIMEOUT' -or $results.ExecutionStatus -contains 'TIMEOUT') {
+            'TIMEOUT'
+        } elseif ($results.ExecutionStatus -contains 'BLOCKED') {
+            'BLOCKED'
+        } elseif ($results.Status -contains 'FAIL') {
+            'FAIL'
+        } else {
+            'PASS'
+        }
+        $status = if ($executionStatus -eq 'PASS') { 'PASS' } else { 'FAIL' }
+        $final = @{ Status = $status; ExecutionStatus = $executionStatus; Policy = $policy; ContentStored = $false }
+        if ($executionStatus -eq 'TIMEOUT') {
+            $final.TimeoutScope = if ($stop.TimeoutScope -eq 'COUNCIL' -or $results.TimeoutScope -contains 'COUNCIL') { 'COUNCIL' } else { 'PROVIDER' }
+        }
+        $validationStatus = if ($results.ValidationStatus -contains 'FAIL') {
+            'FAIL'
+        } elseif ($results.ValidationStatus -contains 'NOT TESTED') {
+            'NOT TESTED'
+        } else {
+            'PASS'
+        }
+        $acceptanceStatus = if ($status -eq 'FAIL') { 'FAIL' } else { $validationStatus }
+        if ($constraints) { $final.OutputConstraints = $constraints }
+        $final.ValidationStatus = $validationStatus
+        $final.AcceptanceStatus = $acceptanceStatus
+        Add-TaskEvent 'task_completed' $final
+    } finally {
+        $lease.Dispose()
+        $gate.ReleaseMutex()
+        $gate.Dispose()
+    }
+} finally {
+    $lease.Dispose()
 }
-$status = if ($executionStatus -eq 'PASS') { 'PASS' } else { 'FAIL' }
-$final = @{ Status = $status; ExecutionStatus = $executionStatus; Policy = $policy; ContentStored = $false }
-if ($executionStatus -eq 'TIMEOUT') {
-    $final.TimeoutScope = if ($stop.TimeoutScope -eq 'COUNCIL' -or $results.TimeoutScope -contains 'COUNCIL') { 'COUNCIL' } else { 'PROVIDER' }
-}
-$validationStatus = if ($results.ValidationStatus -contains 'FAIL') {
-    'FAIL'
-} elseif ($results.ValidationStatus -contains 'NOT TESTED') {
-    'NOT TESTED'
-} else {
-    'PASS'
-}
-$acceptanceStatus = if ($status -eq 'FAIL') { 'FAIL' } else { $validationStatus }
-if ($constraints) { $final.OutputConstraints = $constraints }
-$final.ValidationStatus = $validationStatus
-$final.AcceptanceStatus = $acceptanceStatus
-Add-TaskEvent 'task_completed' $final
+
 [ordered]@{
     TaskId = $taskId
     Status = $status

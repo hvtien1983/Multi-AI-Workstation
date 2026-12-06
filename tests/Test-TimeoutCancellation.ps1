@@ -100,7 +100,7 @@ if (mode === 'idle') {
 }
 '@
     Set-Content -LiteralPath $fixtureScript -Value $source -Encoding utf8NoBOM
-    foreach ($name in 'WorkstationProcess.ps1','WorkstationProcessJob.cs','Invoke-WorkstationCouncil.ps1','Read-WorkstationJournal.ps1','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1','WorkstationOutputConstraints.ps1') {
+    foreach ($name in 'WorkstationProcess.ps1','WorkstationProcessJob.cs','Invoke-WorkstationCouncil.ps1','WorkstationTaskControl.ps1','Stop-WorkstationCouncil.ps1','Read-WorkstationJournal.ps1','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1','WorkstationOutputConstraints.ps1') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
@@ -109,9 +109,23 @@ if (mode === 'idle') {
     New-ProviderPreflightFixture -LauncherPath (Join-Path $fixture 'fake-cli.cmd') |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $fixture 'preflight.json') -Encoding utf8NoBOM
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult)
-Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Value $Provider -Encoding utf8NoBOM
-if ($Provider -notin 'Antigravity','Copilot') { throw 'Unexpected provider in offline fixture.' }
+param($Provider, $Mode, $Task, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string[]] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult)
+if ($env:WORKSTATION_FAKE_CONTROL) {
+    Add-Content -LiteralPath "$env:WORKSTATION_FAKE_MARKER.calls" -Value $Provider -Encoding utf8NoBOM
+} else {
+    Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Value $Provider -Encoding utf8NoBOM
+}
+if ($Provider -eq 'Kilo') {
+    if ($env:WORKSTATION_FAKE_COPILOT -eq 'normal' -and $env:WORKSTATION_FAKE_CONTROL) {
+        [IO.File]::WriteAllText("$env:WORKSTATION_FAKE_MARKER.final-ready", '')
+        $until = [Diagnostics.Stopwatch]::StartNew()
+        while (-not [IO.File]::Exists("$env:WORKSTATION_FAKE_MARKER.final-go")) {
+            if ($until.Elapsed.TotalSeconds -ge 8) { throw 'Fixture final release missing' }
+            Start-Sleep -Milliseconds 10
+        }
+    }
+    return @{ Provider = 'Kilo'; ExecutionStatus = 'PASS'; Status = 'PASS'; Started = $true; Reply = 'Offline Kilo fixture'; ValidationStatus = 'NOT TESTED' }
+}
 $env:WORKSTATION_FAKE_PROVIDER = $Provider
 $fake = Join-Path $PSScriptRoot 'fake-cli.cmd'
 $limit = @{}
@@ -184,6 +198,99 @@ if ($PSBoundParameters.ContainsKey('OutputConstraints')) { $limit.OutputConstrai
     Assert-TestTreeStopped $env:WORKSTATION_FAKE_MARKER $unrelated
     Assert-Check ($timer.WaitForExit(2000) -and $timer.ExitCode -eq 0) 'cancellation came from independent local process'
     Write-Output 'PASS: local cancellation preserves reply, terminates owned descendants and writes valid JSONL'
+
+
+    $controlRunner = Join-Path $fixture 'control-runner.ps1'
+    Set-Content -LiteralPath $controlRunner -Encoding utf8NoBOM -Value @'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$env:WORKSTATION_FAKE_CONTROL = 1
+& (Join-Path $PSScriptRoot 'Invoke-WorkstationCouncil.ps1') -Task 'Synthetic TaskId test' -DataClassification SYNTHETIC -Providers Antigravity,Copilot,Kilo -TimeoutSeconds 90
+exit $LASTEXITCODE
+'@
+    function Start-ControlCouncil([string] $Marker, [string] $Mode) {
+        $env:WORKSTATION_FAKE_MARKER = $Marker
+        $env:WORKSTATION_FAKE_COPILOT = $Mode
+        $info = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'))
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $info.StandardOutputEncoding = [Text.Encoding]::UTF8
+        foreach ($arg in '-NoProfile','-NonInteractive','-File',$controlRunner) { $info.ArgumentList.Add($arg) }
+        $process = [Diagnostics.Process]::Start($info)
+        $sidecars.Add($process)
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $announcement = $process.StandardError.ReadLineAsync()
+        Assert-Check ($announcement.Wait(8000) -and $announcement.Result -match '^Workstation Council TaskId: ([a-f0-9-]+)$') "TaskId published on stderr: $($announcement.Result)"
+        return @{ Process = $process; Stdout = $stdout; Id = $Matches[1] }
+    }
+
+    function Read-ControlCouncil($Run) {
+        Assert-Check ($Run.Process.WaitForExit(10000)) 'fixture Council stopped within its test bound'
+        $result = $Run.Stdout.GetAwaiter().GetResult() | ConvertFrom-Json
+        Assert-Check ($result.TaskId -eq $Run.Id) 'stdout contains a single JSON result for the announced TaskId'
+        return $result
+    }
+
+    $controller = Join-Path $fixture 'Stop-WorkstationCouncil.ps1'
+    $invalidRejected = $false
+    try { & $controller -TaskId '../other-task' } catch [Management.Automation.ParameterBindingException] { $invalidRejected = $true }
+    Assert-Check $invalidRejected 'invalid TaskId rejected at parameter binding'
+    Assert-Check ((& $controller ([guid]::NewGuid())).Status -eq 'NOT_FOUND') 'unknown TaskId does not signal any task'
+    $targetMarker = Join-Path $fixture 'control-target.json'
+    $parallelMarker = Join-Path $fixture 'control-parallel.json'
+    $target = Start-ControlCouncil $targetMarker 'tree'
+    $parallel = Start-ControlCouncil $parallelMarker 'tree'
+    Wait-TestMarker "$targetMarker.child"
+    Wait-TestMarker "$parallelMarker.child"
+
+    . (Join-Path $fixture 'WorkstationTaskControl.ps1')
+    # Keep finalization behind the gate until both requests have been issued.
+    $gate = Enter-WorkstationTaskGate $target.Id
+    try {
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        $request = & $controller $target.Id.ToUpperInvariant()
+        $duplicate = & $controller $target.Id
+    } finally {
+        $gate.ReleaseMutex()
+        $gate.Dispose()
+    }
+    $result = Read-ControlCouncil $target
+    Assert-TestTreeStopped $targetMarker $unrelated
+    $elapsed = $watch.Elapsed.TotalMilliseconds
+    Assert-Check ($request.Status -eq 'REQUESTED' -and $duplicate.Status -eq 'ALREADY_REQUESTED') "idempotent request: $($request.Status)/$($duplicate.Status)"
+    Assert-Check ($elapsed -le 10000 -and $target.Process.ExitCode -eq 1) 'host receives cancel and cleans up within 10 seconds'
+    Assert-Check ($result.ExecutionStatus -eq 'CANCELLED' -and $null -eq $result.TimeoutScope -and $result.Results[0].Reply -ceq $unicode -and $result.Results[1].ExecutionStatus -eq 'CANCELLED' -and -not $result.Results[2].Started) "kept first reply, cancelled second and skipped third: $($result | ConvertTo-Json -Depth 4 -Compress)"
+    $journal = & $reader -Path $result.LogPath
+    Assert-Check ($journal.IsComplete -and @($journal.Events | Where-Object Type -eq task_completed).Count -eq 1 -and -not $journal.Events[-1].Data.Contains('TimeoutScope')) 'one terminal cancellation without TimeoutScope'
+    Assert-Check ((Get-Content -LiteralPath $result.LogPath -Raw) -notmatch 'Synthetic TaskId test|Reply|Đề xuất') 'journal remains metadata-only'
+    Assert-Check (-not $parallel.Process.HasExited -and -not (Test-Path (Get-WorkstationControlPaths $parallel.Id).Signal)) 'concurrent Council remains active without a signal'
+    Assert-Check ((& $controller $target.Id).Status -eq 'FINISHED') 'late request cannot change a terminal Council'
+
+    $parallel.Process.StandardError.Dispose()
+    Start-Sleep -Milliseconds 250
+    Assert-Check (-not $parallel.Process.HasExited) 'status-stream disconnect does not cancel Council'
+    Assert-Check ((& $controller $parallel.Id).Status -eq 'REQUESTED') 'parallel task can be cancelled separately'
+    $parallelResult = Read-ControlCouncil $parallel
+    Assert-TestTreeStopped $parallelMarker $unrelated
+    Assert-Check ($parallelResult.ExecutionStatus -eq 'CANCELLED' -and $parallelResult.LogPath -ne $result.LogPath) 'independent terminal journal for parallel task'
+
+    Assert-Check (((Get-Content -LiteralPath "$targetMarker.calls") -join ',') -eq 'Antigravity,Copilot') 'exactly two provider dispatches without retry'
+    $raceMarker = Join-Path $fixture 'control-race.json'
+    $racing = Start-ControlCouncil $raceMarker 'normal'
+    Wait-TestMarker "$raceMarker.final-ready"
+    [IO.File]::WriteAllText("$raceMarker.final-go", '')
+    $raceRequest = & $controller $racing.Id
+    $raceResult = Read-ControlCouncil $racing
+    $raceJournal = & $reader -Path $raceResult.LogPath
+    Assert-Check (($raceRequest.Status -eq 'REQUESTED' -and $raceResult.ExecutionStatus -eq 'CANCELLED') -or
+        ($raceRequest.Status -eq 'FINISHED' -and $raceResult.ExecutionStatus -eq 'PASS')) 'completion race resolves to cancellation or prior completion'
+    Assert-Check (@($raceJournal.Events | Where-Object Type -eq task_completed).Count -eq 1) 'one terminal event in race'
+    $abnormalId = [guid]::NewGuid()
+    $abnormalPaths = Get-WorkstationControlPaths $abnormalId -Create
+    [IO.File]::WriteAllText($abnormalPaths.Lease, '{}')
+    Assert-Check ((& $controller $abnormalId).Status -eq 'ABNORMAL' -and -not (Test-Path $abnormalPaths.Signal)) 'stale lease reports ABNORMAL without a signal'
+    Write-Output ('PASS: TaskId cancellation, retained output, cleanup in {0:N0} ms, independent Council, idempotency, terminal race, abnormal state and observer disconnect' -f $elapsed)
 
     $abrupt = Join-Path $fixture 'abrupt.ps1'
     $abruptSource = @'

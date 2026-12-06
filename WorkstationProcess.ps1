@@ -26,10 +26,12 @@ function Get-WorkstationProviderTimeout {
 }
 
 function Get-WorkstationStopReason {
-    param([string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [long] $ProviderDeadlineTimestamp)
+    param([string[]] $CancellationFile, [long] $CouncilDeadlineTimestamp, [long] $ProviderDeadlineTimestamp)
 
-    if ($CancellationFile -and (Test-Path -LiteralPath $CancellationFile -PathType Leaf)) {
-        return @{ ExecutionStatus = 'CANCELLED'; TimeoutScope = $null }
+    foreach ($signal in $CancellationFile) {
+        if (Test-Path -LiteralPath $signal -PathType Leaf) {
+            return @{ ExecutionStatus = 'CANCELLED'; TimeoutScope = $null }
+        }
     }
     $now = [Diagnostics.Stopwatch]::GetTimestamp()
     if ($CouncilDeadlineTimestamp -and $now -ge $CouncilDeadlineTimestamp) {
@@ -46,7 +48,7 @@ function Invoke-WorkstationProcess {
         [string[]] $Arguments,
         [string] $WorkingDirectory,
         [int] $TimeoutSeconds,
-        [string] $CancellationFile,
+        [string[]] $CancellationFile,
         [long] $CouncilDeadlineTimestamp,
         [hashtable] $Environment = @{}
     )

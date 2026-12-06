@@ -15,7 +15,7 @@ function Assert-Check([bool] $Condition, [string] $Description) {
 
 try {
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
-    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1','WorkstationOutputConstraints.ps1') {
+    foreach ($name in 'Invoke-WorkstationCouncil.ps1','WorkstationTaskControl.ps1','Stop-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1','WorkstationOutputConstraints.ps1') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     $fakeKilo = Join-Path $fixture 'node_modules/@kilocode/cli/bin'
@@ -52,7 +52,7 @@ if (process.env.FIX001_FAIL === provider) {
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $fixtureEvidence -Encoding utf8NoBOM
 
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult)
+param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string[]] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult)
 $env:FIX001_PROVIDER = $Provider
 $env:FIX001_SMOKE = [string] $SmokeTest.IsPresent
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Encoding utf8NoBOM -Value ($Provider + ':' + $Mode)

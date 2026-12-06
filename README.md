@@ -67,6 +67,21 @@ Council giữ các phản hồi đã hoàn tất. Agent hết giờ riêng có t
 
 Mỗi lượt dùng Windows Job Object riêng để dọn tiến trình của agent. Giới hạn thời gian dừng việc thực thi. Thu hồi tiến trình và đọc phần đầu ra còn lại có thể thêm một khoảng dọn dẹp ngắn. Hủy qua tệp tín hiệu cho phép Council ghi sự kiện kết thúc. Tắt cưỡng bức tiến trình điều phối có thể để lại nhật ký thiếu `task_completed`. Nút Cancel của Codex Android cần nghiệm thu riêng.
 
+
+### Hủy một Council theo TaskId
+
+Council in `Workstation Council TaskId: <GUID>` trên **stderr** trước provider đầu tiên. Kết quả JSON cuối vẫn nằm trên stdout. Từ một PowerShell khác trên cùng PC và cùng checkout, chạy:
+
+```powershell
+./Stop-WorkstationCouncil.ps1 -TaskId '<GUID>'
+```
+
+- `REQUESTED` xác nhận host đã tạo tín hiệu. Kết quả cuối xác nhận `CANCELLED`.
+- `ALREADY_REQUESTED` cho biết lượt đang chạy đã có tín hiệu. `FINISHED` cho biết lượt đã ghi kết quả cuối.
+- `NOT_FOUND` cho biết không có TaskId này trong checkout. `ABNORMAL` cho biết lượt để lại dấu vết, không còn giữ khóa hoạt động và chưa có nhật ký kết thúc hợp lệ.
+
+Metadata điều khiển nằm trong `.workstation/control/<GUID>/`. JSONL vẫn chỉ chứa metadata. Cơ chế này hỗ trợ cả tệp tín hiệu tùy chọn `-CancellationFile` truyền lúc bắt đầu Council. Mất kết nối trình quan sát không gửi tín hiệu. Nút **Cancel** của Codex Android chưa được nối vào lệnh này.
+
 Chạy bộ thử không gọi provider bằng `pwsh -NoProfile -File ./tests/Test-TimeoutCancellation.ps1`.
 
 ## Chính sách dữ liệu

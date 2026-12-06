@@ -25,7 +25,7 @@ param(
     [ValidateRange(1, 86400)]
     [int] $TimeoutSeconds,
 
-    [string] $CancellationFile,
+    [string[]] $CancellationFile,
 
     [Parameter(DontShow)]
     [long] $CouncilDeadlineTimestamp,
@@ -71,7 +71,9 @@ if (-not $PSBoundParameters.ContainsKey('TimeoutSeconds')) {
     $TimeoutSeconds = Get-WorkstationProviderTimeout -Provider $Provider
 }
 if ($CancellationFile) {
-    $CancellationFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CancellationFile)
+    $CancellationFile = foreach ($signal in $CancellationFile) {
+        $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($signal)
+    }
 }
 
 $launcher = switch ($Provider) {
