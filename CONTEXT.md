@@ -31,3 +31,7 @@ HARDENING-002 (`07f291c`) áp dụng phân loại dữ liệu tại Bridge và C
 HARDENING-002B đã đồng bộ skill cài trên PC với bản checkout. Codex app-server mới nhận diện đúng bản cài và CLI giả lập xác nhận quy tắc phân loại. Hai cây `.workstation/tasks` và `.workstation/reports` có DACL giới hạn cho tài khoản vận hành, SYSTEM và Administrators. Retention áp dụng cho nhật ký metadata đủ điều kiện sau 30 ngày kể từ `task_completed`, chỉ liệt kê bằng dry-run. LOG-03 chưa đạt toàn phần vì chưa thử từ tài khoản ngoài danh sách cấp quyền.
 
 Mã nguồn chia sẻ tại [repo Multi-AI-Workstation](https://github.com/hvtien1983/Multi-AI-Workstation). Tệp nhật ký Council và báo cáo riêng được lưu cục bộ và loại khỏi Git.
+
+## Trạng thái HARDENING-003
+
+Project Owner đã nghiệm thu cục bộ preflight bắt buộc và ngân sách chi thêm 0 USD. COST-02 là LOCAL PASS. Kiểm tra provider thật và xác minh billing tự động là NOT TESTED. Council ghi quyết định chi phí trong JSONL metadata-only. Bridge trực tiếp chưa có nhật ký bền vững đầy đủ.

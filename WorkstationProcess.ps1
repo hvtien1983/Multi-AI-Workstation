@@ -47,7 +47,8 @@ function Invoke-WorkstationProcess {
         [string] $WorkingDirectory,
         [int] $TimeoutSeconds,
         [string] $CancellationFile,
-        [long] $CouncilDeadlineTimestamp
+        [long] $CouncilDeadlineTimestamp,
+        [hashtable] $Environment = @{}
     )
 
     $startedAt = [Diagnostics.Stopwatch]::GetTimestamp()
@@ -74,6 +75,7 @@ function Invoke-WorkstationProcess {
         $launch.ArgumentList.Add($argument)
     }
     $launch.WorkingDirectory = $WorkingDirectory
+    foreach ($key in $Environment.Keys) { $launch.Environment[$key] = $Environment[$key] }
     $launch.UseShellExecute = $false
     $launch.CreateNoWindow = $true
     $launch.RedirectStandardInput = $true

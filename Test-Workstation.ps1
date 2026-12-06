@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch] $IncludeAntigravity)
+param([switch] $IncludeAntigravity, [string] $PreflightPath)
 
 $ErrorActionPreference = 'Stop'
 $bridge = Join-Path $PSScriptRoot 'Invoke-WorkstationAgent.ps1'
@@ -12,7 +12,7 @@ if ($IncludeAntigravity) {
 
 $results = foreach ($providerName in $providers) {
     try {
-        $reply = & $bridge -Provider $providerName -SmokeTest
+        $reply = & $bridge -Provider $providerName -SmokeTest -PreflightPath $PreflightPath
         [pscustomobject]@{ Provider = $providerName; Status = 'PASS'; Reply = $reply }
     } catch {
         [pscustomobject]@{ Provider = $providerName; Status = 'FAIL'; Reply = $_.Exception.Message }

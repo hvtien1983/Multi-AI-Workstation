@@ -21,7 +21,9 @@ param(
 
     [string] $CancellationFile,
 
-    [string] $DataClassification = 'UNKNOWN'
+    [string] $DataClassification = 'UNKNOWN',
+
+    [string] $PreflightPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -84,9 +86,10 @@ $results = foreach ($providerName in $Providers) {
         $result.TimeoutScope = $stop.TimeoutScope
         $result.Error = 'Provider skipped because Council stopped before it could start.'
     } else {
+        $preflight = $null
         try {
             $result.Started = $true
-            $result.Reply = & $bridge -Provider $providerName -Mode $Mode -Task $providerTask -PreserveReplyWhitespace -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification @stopParameters
+            $result.Reply = & $bridge -Provider $providerName -Mode $Mode -Task $providerTask -PreserveReplyWhitespace -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification -PreflightPath $PreflightPath -PreflightResult ([ref]$preflight) @stopParameters
             $result.Status = 'PASS'
             $result.ExecutionStatus = 'PASS'
         } catch {
@@ -97,6 +100,7 @@ $results = foreach ($providerName in $Providers) {
             if ($data['TimeoutScope']) { $result.TimeoutScope = $data['TimeoutScope'] }
             if ($data.Contains('Started')) { $result.Started = [bool]$data['Started'] }
         }
+        if ($preflight) { $result.Preflight = $preflight }
     }
     if ($validateLength -and $result.Status -eq 'PASS') {
         # Count whitespace-delimited tokens containing a Unicode letter or number.

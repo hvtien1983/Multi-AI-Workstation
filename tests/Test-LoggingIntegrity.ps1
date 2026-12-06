@@ -4,6 +4,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('workstation-fix001-' + [guid]::NewGuid())
 $null = [IO.Directory]::CreateDirectory($fixture)
 $oldPath = $env:Path
+. (Join-Path $PSScriptRoot 'New-ProviderPreflightFixture.ps1')
 $oldEncoding = [Console]::OutputEncoding
 $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
@@ -14,7 +15,7 @@ function Assert-Check([bool] $Condition, [string] $Description) {
 
 try {
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
-    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs','WorkstationDataPolicy.ps1') {
+    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     $fakeKilo = Join-Path $fixture 'node_modules/@kilocode/cli/bin'
@@ -22,6 +23,12 @@ try {
 
     $fakeSource = @'
 const provider = process.env.FIX001_PROVIDER;
+if (provider === 'Kilo') {
+  const config = JSON.parse(process.env.KILO_CONFIG_CONTENT);
+  if (config.model !== 'kilo/kilo-auto/free' || config.small_model !== config.model || !process.argv.includes(config.model)) {
+    throw new Error('Kilo fixture received an unpinned model');
+  }
+}
 require('node:fs').appendFileSync(process.env.FIX001_STARTS, provider + '\n');
 if (process.env.FIX001_FAIL === provider) {
   process.exitCode = 9;
@@ -39,13 +46,19 @@ if (process.env.FIX001_FAIL === provider) {
     Set-Content -LiteralPath (Join-Path $fixture 'fake-cli.cmd') -Value @('@echo off', ('"{0}" "%~dp0provider.cjs"' -f $node)) -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $fixture 'kilo.cmd') -Value '@exit /b 90' -Encoding utf8NoBOM
 
+    $fixtureEvidence = Join-Path $fixture 'preflight.json'
+    New-ProviderPreflightFixture -LauncherPath (Join-Path $fixture 'fake-cli.cmd') -KiloEntryPath (Join-Path $fakeKilo 'kilo') |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $fixtureEvidence -Encoding utf8NoBOM
+
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification)
+param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult)
 $env:FIX001_PROVIDER = $Provider
 $env:FIX001_SMOKE = [string] $SmokeTest.IsPresent
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Encoding utf8NoBOM -Value ($Provider + ':' + $Mode)
 $fake = Join-Path $PSScriptRoot 'fake-cli.cmd'
-$params = @{ Provider = $Provider; CopilotPath = $fake; AntigravityPath = $fake }
+if (-not $PreflightPath) { $PreflightPath = Join-Path $PSScriptRoot 'preflight.json' }
+$params = @{ Provider = $Provider; CopilotPath = $fake; AntigravityPath = $fake; PreflightPath = $PreflightPath }
+if ($PreflightResult) { $params.PreflightResult = $PreflightResult }
 if ($SmokeTest) {
     $params.SmokeTest = $true
 } else {
@@ -190,6 +203,89 @@ if ($SmokeTest) {
         Assert-Check ($_.Exception.Data['PolicyReason'] -eq 'CREDENTIAL_PATTERN' -and -not $_.Exception.Message.Contains('FAKE_ONLY_RESPONSE_MARKER')) 'credential-like fixture reply withheld'
     }
     Write-Output 'PASS: classification matrix, direct bypass prevention, safe logs and credential-like output screening'
+    $env:FIX001_REPLY = 'Synthetic eligible reply'
+    $startCount = @(Get-Content -LiteralPath $providerStarts).Count
+    $direct = @{ Provider = 'Copilot'; CopilotPath = $fake; Task = 'Synthetic cost check'; DataClassification = 'SYNTHETIC' }
+    function Assert-PreflightBlock([string] $Path, [string] $Decision, [string] $Reason) {
+        $actual = $null
+        try {
+            $null = & $real @direct -PreflightPath $Path -PreflightResult ([ref]$actual)
+            throw 'Unexpected direct Bridge launch'
+        } catch {
+            Assert-Check ($_.Exception.Data['ExecutionStatus'] -eq 'BLOCKED' -and $_.Exception.Data['Started'] -eq $false) "blocked direct Bridge for $Reason"
+            Assert-Check ($actual.Decision -eq $Decision -and $actual.Reason -eq $Reason) "decision $Decision / $Reason"
+        }
+        Assert-Check (@(Get-Content -LiteralPath $providerStarts).Count -eq $startCount) "no CLI start for $Reason"
+    }
+
+    Assert-PreflightBlock '' 'ASK' 'EVIDENCE_MISSING'
+    Assert-PreflightBlock (Join-Path $fixture 'absent.json') 'ASK' 'EVIDENCE_MISSING'
+    $casePath = Join-Path $fixture 'preflight-case.json'
+    Set-Content -LiteralPath $casePath -Value 'invalid JSON with private fixture marker'
+    Assert-PreflightBlock $casePath 'ASK' 'EVIDENCE_INVALID'
+    $cases = @(
+        @{ Patch = @{ OwnerConfirmed = $false }; Decision = 'ASK'; Reason = 'OWNER_EVIDENCE_REQUIRED' },
+        @{ Patch = @{ VerifiedAtUtc = [datetimeoffset]::UtcNow.AddMinutes(-12).ToString('o'); ExpiresAtUtc = [datetimeoffset]::UtcNow.AddMinutes(-2).ToString('o') }; Decision = 'ASK'; Reason = 'EVIDENCE_EXPIRED' },
+        @{ Patch = @{ ExpiresAtUtc = [datetimeoffset]::UtcNow.AddMinutes(25).ToString('o') }; Decision = 'ASK'; Reason = 'EVIDENCE_WINDOW_INVALID' },
+        @{ Patch = @{ QuotaAccount = 'different-fixture-account' }; Decision = 'SKIP'; Reason = 'ACCOUNT_MISMATCH' },
+        @{ Patch = @{ QuotaStatus = 'EXHAUSTED'; QuotaRemaining = 0 }; Decision = 'SKIP'; Reason = 'QUOTA_EXHAUSTED' },
+        @{ Patch = @{ QuotaRemaining = 0 }; Decision = 'SKIP'; Reason = 'QUOTA_EXHAUSTED' },
+        @{ Patch = @{ Model = $null }; Decision = 'ASK'; Reason = 'ROUTE_UNVERIFIED' },
+        @{ Patch = @{ QuotaStatus = 'UNKNOWN' }; Decision = 'ASK'; Reason = 'QUOTA_UNVERIFIED' },
+        @{ Patch = @{ ProbeStatus = 'HTTP_403' }; Decision = 'ASK'; Reason = 'QUOTA_HTTP_403' },
+        @{ Patch = @{ ProbeStatus = 'HTTP_404'; QuotaStatus = 'EXHAUSTED' }; Decision = 'ASK'; Reason = 'QUOTA_HTTP_404' },
+        @{ Patch = @{ ProbeStatus = 'HTTP_429' }; Decision = 'ASK'; Reason = 'QUOTA_HTTP_429' },
+        @{ Patch = @{ ProbeStatus = 'TIMEOUT' }; Decision = 'ASK'; Reason = 'QUOTA_TIMEOUT' },
+        @{ Patch = @{ AdditionalUsage = 'ENABLED' }; Decision = 'SKIP'; Reason = 'ADDITIONAL_USAGE_ENABLED' },
+        @{ Patch = @{ AdditionalUsage = 'UNKNOWN' }; Decision = 'ASK'; Reason = 'ADDITIONAL_USAGE_UNVERIFIED' },
+        @{ Patch = @{ Fallback = 'PAID' }; Decision = 'SKIP'; Reason = 'PAID_FALLBACK' },
+        @{ Patch = @{ Fallback = 'BYOK' }; Decision = 'SKIP'; Reason = 'PAID_FALLBACK' },
+        @{ Patch = @{ Route = 'BYOK' }; Decision = 'SKIP'; Reason = 'ROUTE_NOT_ALLOWED' },
+        @{ Patch = @{ LauncherSha256 = '0' * 64 }; Decision = 'ASK'; Reason = 'LAUNCHER_CHANGED' }
+    )
+    foreach ($case in $cases) {
+        $bundle = Get-Content -LiteralPath $fixtureEvidence -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($key in $case.Patch.Keys) { $bundle.Providers.Copilot[$key] = $case.Patch[$key] }
+        $bundle | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $casePath -Encoding utf8NoBOM
+        Assert-PreflightBlock $casePath $case.Decision $case.Reason
+    }
+
+    $previousOverride = [Environment]::GetEnvironmentVariable('COPILOT_GITHUB_TOKEN')
+    try {
+        [Environment]::SetEnvironmentVariable('COPILOT_GITHUB_TOKEN', 'FAKE_ONLY_OVERRIDE')
+        Assert-PreflightBlock $fixtureEvidence 'SKIP' 'ACCOUNT_OR_ROUTE_OVERRIDE'
+    } finally {
+        [Environment]::SetEnvironmentVariable('COPILOT_GITHUB_TOKEN', $previousOverride)
+    }
+
+    $bundle = Get-Content -LiteralPath $fixtureEvidence -Raw | ConvertFrom-Json -AsHashtable
+    $bundle.Providers.Kilo.BackgroundModel = 'kilo/paid-fixture'
+    $bundle.Providers.Antigravity.QuotaStatus = 'UNAVAILABLE'
+    $bundle | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $casePath -Encoding utf8NoBOM
+    $env:FIX001_SMOKE = 'True'
+    try {
+        $null = & $real -Provider Kilo -SmokeTest -PreflightPath $casePath
+        throw 'SmokeTest unexpectedly launched an ineligible route'
+    } catch {
+        Assert-Check ($_.Exception.Message -match 'ROUTE_NOT_ALLOWED') 'SmokeTest applies cost policy to background model'
+    }
+    Assert-Check (@(Get-Content -LiteralPath $providerStarts).Count -eq $startCount) 'blocked smoke starts no native fixture'
+
+    $mixed = & $council -Providers Copilot,Kilo,Antigravity -DataClassification SYNTHETIC -Task 'Synthetic cost check' -PreflightPath $casePath | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 1 -and $mixed.ExecutionStatus -eq 'BLOCKED' -and $mixed.Status -eq 'FAIL') 'Council records cost block with legacy exit 1'
+    $started = @(Get-Content -LiteralPath $providerStarts | Select-Object -Skip $startCount)
+    Assert-Check ($started.Count -eq 1 -and $started[0] -eq 'Copilot') 'Council starts only eligible launcher'
+    $byProvider = @{}
+    foreach ($row in $mixed.Results) { $byProvider[$row.Provider] = $row }
+    Assert-Check ($byProvider.Copilot.Preflight.Decision -eq 'ALLOW' -and $byProvider.Copilot.Started -and
+        $byProvider.Kilo.Preflight.Reason -eq 'ROUTE_NOT_ALLOWED' -and -not $byProvider.Kilo.Started -and
+        $byProvider.Antigravity.Preflight.Reason -eq 'MODEL_UNAVAILABLE' -and -not $byProvider.Antigravity.Started) 'Council carries the actual dispatch decisions'
+    $journal = & $reader -Path $mixed.LogPath
+    $rawJournal = Get-Content -LiteralPath $mixed.LogPath -Raw
+    Assert-Check ($journal.IsComplete -and @($journal.Events | Where-Object {$_.Data.Preflight}).Count -eq 3 -and
+        $rawJournal -notmatch 'fixture-account|FAKE_ONLY_OVERRIDE|Synthetic cost check|Synthetic eligible reply|preflight-case.json') 'journal records safe preflight metadata only'
+    Write-Output 'PASS: cost preflight matrix, direct and smoke denial, eligible-only Council launches and metadata-only journal'
+
 } finally {
     [Console]::OutputEncoding = $oldEncoding
     $env:Path = $oldPath

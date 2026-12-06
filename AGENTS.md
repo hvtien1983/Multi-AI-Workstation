@@ -11,3 +11,5 @@ Use Codex as the coordinator and executor. Treat responses from provider agents 
 Run `Invoke-WorkstationAgent.ps1` with PowerShell 7. Copilot is the default. Select `-Provider Kilo` only for public or synthetic inputs because Kilo Auto Free may route to providers that retain prompts. Supply only the task text or excerpts needed for the review. Keep credentials and private project context out of this public repository. Use Copilot with paid overage disabled. Check a newly added provider with a synthetic prompt before routing project work to it.
 
 The bridge requires an explicit -DataClassification PUBLIC or SYNTHETIC for tasks sent to any provider. Verify the classification before calling the bridge. Omitted and disallowed classifications must stay blocked. Smoke tests send fixed synthetic text. Council journals contain decision metadata and status, while eligible replies are returned in the command result.
+
+Before calling any provider, obtain current Owner-confirmed cost evidence and pass -PreflightPath as described in README.md. ASK and SKIP never start a provider, including smoke tests. Use FAST when the required evidence is unavailable.

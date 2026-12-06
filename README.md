@@ -7,11 +7,12 @@ Codex Desktop điều phối và thực thi trên Windows. ChatGPT Project giữ
 Cần PowerShell 7, GitHub Copilot CLI và một tài khoản có quyền dùng Copilot. Trên Windows, có thể cài CLI qua `winget install GitHub.Copilot`. Giữ ngân sách sử dụng thêm ở 0 USD. Nếu CLI nằm ngoài thư mục cài mặc định của WinGet, truyền đường dẫn tệp thực thi bằng `-CopilotPath`.
 
 ```powershell
-pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -SmokeTest
-pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Mode CONSULT -DataClassification PUBLIC -Task 'Compare JSON and Markdown for a shared task log.'
-pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Kilo -SmokeTest
-pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Kilo -Mode AUDIT -DataClassification SYNTHETIC -Task 'Review this sample API naming convention: use nouns for endpoints.'
-pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Antigravity -SmokeTest
+$preflight = '.workstation/reports/provider-preflight.local.json'
+pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -PreflightPath $preflight -SmokeTest
+pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -PreflightPath $preflight -Mode CONSULT -DataClassification PUBLIC -Task 'Compare JSON and Markdown for a shared task log.'
+pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Kilo -PreflightPath $preflight -SmokeTest
+pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Kilo -PreflightPath $preflight -Mode AUDIT -DataClassification SYNTHETIC -Task 'Review this sample API naming convention: use nouns for endpoints.'
+pwsh -NoProfile -File ./Invoke-WorkstationAgent.ps1 -Provider Antigravity -PreflightPath $preflight -SmokeTest
 ```
 
 Kilo cần Node.js và `npm install -g @kilocode/cli`. Script chọn `kilo/kilo-auto/free` cho cả phản hồi chính và tác vụ nền. Chỉ gửi dữ liệu công khai hoặc dữ liệu mẫu qua Kilo Auto Free do nhà cung cấp mô hình có thể giữ prompt. [Chính sách sử dụng Kilo Auto Free](https://kilo.ai/docs/getting-started/using-kilo-for-free)
@@ -19,6 +20,26 @@ Kilo cần Node.js và `npm install -g @kilocode/cli`. Script chọn `kilo/kilo-
 Antigravity cần CLI `agy` và tài khoản Google có quyền sử dụng Gemini. Script chọn `gemini-4-hydrogen-low`, chạy ở chế độ lập kế hoạch trong thư mục tạm. Workstation đặt giới hạn mặc định 45 giây. Kiểm tra hạn mức bằng `agy usage`. [Tài liệu Antigravity CLI](https://antigravity.google/docs/cli/headless/)
 
 Lệnh trả lời qua stdout và báo lỗi nếu CLI thoát thất bại hoặc thiếu phản hồi. `CONSULT`, `RESEARCH` và `AUDIT` dùng chỉ dẫn theo vai trò. Muốn lấy nhiều ý kiến, gọi cùng một tác vụ mẫu với từng nhà cung cấp và để Codex đối chiếu kết quả. Repo công khai chỉ chứa mã và ví dụ tổng hợp.
+
+## Preflight chi phí trước mỗi lượt gọi
+
+Bridge, Council và smoke test dùng cùng chính sách **0 USD chi thêm**. Chuẩn bị một tệp JSON cục bộ cho lượt đã được Project Owner duyệt. Có thể lưu tệp tại `.workstation/reports/provider-preflight.local.json`. Chỉ cung cấp dữ liệu cho các provider đã được xác minh. Không đưa token, ảnh thanh toán hoặc nội dung tác vụ vào tệp bằng chứng.
+
+- **Copilot**: đối chiếu tài khoản CLI bằng `/user show` không gửi prompt với tài khoản GitHub Billing. Kiểm tra Copilot Pro đang hoạt động, AI Credits đi kèm đủ cho lượt, kỳ reset và Additional usage đã tắt hoặc có chặn cứng 0 USD. Xác nhận `claude-haiku-4.5` khả dụng qua gói chính thức. Tuyến BYOK và lựa chọn model tự động nằm ngoài chính sách MVP.
+- **Antigravity**: đối chiếu tài khoản và nhóm quota chứa `gemini-4-hydrogen-low`. Kiểm tra các cửa sổ quota liên quan, dùng lượng còn lại nhỏ nhất và mốc reset gần nhất. Xác nhận `Use AI Credits` tắt và không có tuyến dự phòng tính phí.
+- **Kilo**: đối chiếu tài khoản và xác minh trên danh mục miễn phí rằng `kilo/kilo-auto/free` còn dùng được cho model chính và nền. Kiểm tra cấu hình hiệu lực, kể cả thiết lập tổ chức hoặc quản trị nếu có. Nếu chưa loại trừ được tuyến trả phí, giữ trạng thái chưa xác minh.
+
+Tệp chứa `SchemaVersion: 1` và object `Providers` có khóa `Copilot`, `Antigravity` hoặc `Kilo`. Điền `CliAccount` và `QuotaAccount` bằng hai tên định danh thực sự quan sát được. `OwnerConfirmed` là boolean và chỉ đặt `true` sau khi Owner duyệt lượt. Dùng `Get-FileHash -Algorithm SHA256 -LiteralPath <launcher>` cho `LauncherSha256`. Đối với Kilo, hash file `node_modules/@kilocode/cli/bin/kilo` cạnh shim `kilo.cmd`. Hai provider còn lại dùng tệp thực thi đúng đường dẫn mà Bridge sẽ gọi.
+
+| Provider | Source | Plan | Route | Model | BackgroundModel |
+| --- | --- | --- | --- | --- | --- |
+| Copilot | `OWNER_GITHUB_BILLING` | `PRO_ACTIVE` | `GITHUB_SUBSCRIPTION` | `claude-haiku-4.5` | `null` |
+| Antigravity | `OWNER_ANTIGRAVITY_USAGE` | `INCLUDED_ACTIVE` | `ANTIGRAVITY_INCLUDED` | `gemini-4-hydrogen-low` | `null` |
+| Kilo | `OWNER_KILO_CATALOG` | `FREE_ROUTE_ACTIVE` | `KILO_AUTO_FREE` | `kilo/kilo-auto/free` | `kilo/kilo-auto/free` |
+
+Mỗi bản ghi cần `VerifiedAtUtc` và `ExpiresAtUtc` là thời gian ISO 8601 UTC. Cửa sổ tối đa 15 phút, và với Copilot/Antigravity còn phải có `ResetAtUtc` và `QuotaRemaining` dạng số dương. `QuotaStatus` là `SUFFICIENT` khi đủ cho lượt, hoặc `EXHAUSTED`, `UNAVAILABLE`, `UNKNOWN`. Chỉ đặt `ProbeStatus` là `VERIFIED` khi đã đối chiếu nguồn và tài khoản. Có thể ghi `HTTP_403`, `HTTP_404`, `HTTP_429` hoặc `TIMEOUT` nếu bước kiểm tra tương ứng chưa có kết quả. Với Kilo, bỏ hai trường số dư và reset nếu chỉ xác minh được tuyến miễn phí. Chỉ đặt `AdditionalUsage: "DISABLED"` và `Fallback: "NO_PAID_FALLBACK"` khi có bằng chứng. Copilot chấp nhận thêm `"HARD_CAP_ZERO"` cho cơ chế chặn ở 0 USD.
+
+`ALLOW` cho phép gọi. `ASK` yêu cầu xác minh lại. `SKIP` chặn điều kiện đã biết không đạt. Với Council, quyết định nằm trong `Results[].Preflight` và sự kiện `provider_completed`. Với Bridge độc lập, dùng `-InformationVariable preflight` để lấy metadata quyết định. Khi ASK hoặc SKIP, Bridge không khởi chạy CLI. Workstation không thử lại hoặc đổi tuyến.
 
 ## Timeout và hủy tác vụ trên Windows
 
@@ -31,7 +52,7 @@ Lệnh trả lời qua stdout và báo lỗi nếu CLI thoát thất bại hoặ
 Thay đổi giới hạn và đặt tệp tín hiệu hủy dành riêng cho lượt chạy khi cần. Giữ đường dẫn này chưa tồn tại lúc bắt đầu.
 
 ```powershell
-./Invoke-WorkstationCouncil.ps1 -Providers Antigravity,Kilo -TimeoutSeconds 120 `
+./Invoke-WorkstationCouncil.ps1 -Providers Antigravity,Kilo -PreflightPath $preflight -TimeoutSeconds 120 `
   -ProviderTimeoutSeconds @{ Antigravity = 45; Kilo = 60 } `
   -CancellationFile "$env:TEMP/workstation-example.cancel" -DataClassification SYNTHETIC -Task 'Review a synthetic logging example.'
 ```
@@ -69,7 +90,7 @@ Từ Codex trên Android, giao một tác vụ có mã thử riêng cho phiên �
 Lệnh dưới đây là smoke test cả ba nhà cung cấp trên Windows. Chỉ chạy khi đã xác minh hạn mức và chi phí của cả ba. Bỏ `-IncludeAntigravity` nếu phạm vi smoke test đã xác minh chỉ gồm Copilot và Kilo.
 
 ```powershell
-pwsh -NoProfile -File ./Test-Workstation.ps1 -IncludeAntigravity
+pwsh -NoProfile -File ./Test-Workstation.ps1 -PreflightPath $preflight -IncludeAntigravity
 ```
 
 ## Chạy Council và lưu kết quả
@@ -77,7 +98,7 @@ pwsh -NoProfile -File ./Test-Workstation.ps1 -IncludeAntigravity
 Từ PowerShell 7, gửi cùng một tác vụ mẫu cho các agent đã chọn:
 
 ```powershell
-./Invoke-WorkstationCouncil.ps1 -Mode AUDIT -Providers Copilot,Kilo,Antigravity -DataClassification SYNTHETIC -Task 'Review this example: use one JSON Lines log per task.'
+./Invoke-WorkstationCouncil.ps1 -Mode AUDIT -PreflightPath $preflight -Providers Copilot,Kilo,Antigravity -DataClassification SYNTHETIC -Task 'Review this example: use one JSON Lines log per task.'
 ```
 
 Council chạy các agent độc lập với cùng nội dung. Codex đọc `Results` để đối chiếu nhận xét và tổng hợp cho người giao việc. Mặc định dùng Copilot và Kilo. Chỉ gửi tác vụ công khai hoặc tác vụ mẫu nếu danh sách có Kilo.

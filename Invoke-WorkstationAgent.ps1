@@ -31,7 +31,12 @@ param(
     [long] $CouncilDeadlineTimestamp,
 
     [Parameter(ParameterSetName = 'Task')]
-    [string] $DataClassification = 'UNKNOWN'
+    [string] $DataClassification = 'UNKNOWN',
+
+    [string] $PreflightPath,
+
+    [Parameter(DontShow)]
+    [ref] $PreflightResult
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,9 +53,12 @@ if ($policy.Decision -ne 'ALLOW') {
     $failure = [InvalidOperationException]::new("Data policy denied the request ($($policy.Reason)). TaskId: $id.")
     $failure.Data['ExecutionStatus'] = 'BLOCKED'
     $failure.Data['Started'] = $false
+    $failure.Data['PolicyReason'] = $policy.Reason
     throw $failure
 }
 . (Join-Path $PSScriptRoot 'WorkstationProcess.ps1')
+. (Join-Path $PSScriptRoot 'WorkstationProviderPreflight.ps1')
+$route = Get-WorkstationProviderRoute -Provider $Provider
 if (-not $PSBoundParameters.ContainsKey('TimeoutSeconds')) {
     $TimeoutSeconds = Get-WorkstationProviderTimeout -Provider $Provider
 }
@@ -58,20 +66,16 @@ if ($CancellationFile) {
     $CancellationFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($CancellationFile)
 }
 
-if ($Provider -eq 'Copilot') {
-    if (-not (Test-Path -LiteralPath $CopilotPath -PathType Leaf)) {
-        throw 'Copilot CLI executable not found. Pass its full path with -CopilotPath.'
+$launcher = switch ($Provider) {
+    Copilot { (Resolve-Path -LiteralPath $CopilotPath -ErrorAction SilentlyContinue).ProviderPath }
+    Antigravity { (Resolve-Path -LiteralPath $AntigravityPath -ErrorAction SilentlyContinue).ProviderPath }
+    Kilo {
+        $kiloShim = Get-Command kilo.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($kiloShim -and $node) {
+            Join-Path (Split-Path $kiloShim.Source) 'node_modules/@kilocode/cli/bin/kilo'
+        }
     }
-    $CopilotPath = (Resolve-Path -LiteralPath $CopilotPath).ProviderPath
-} elseif ($Provider -eq 'Kilo') {
-    $kiloShim = Get-Command kilo.cmd -CommandType Application | Select-Object -First 1
-    $kiloEntry = Join-Path (Split-Path $kiloShim.Source) 'node_modules/@kilocode/cli/bin/kilo'
-    $node = Get-Command node.exe -CommandType Application | Select-Object -First 1
-} else {
-    if (-not (Test-Path -LiteralPath $AntigravityPath -PathType Leaf)) {
-        throw 'Antigravity CLI executable not found. Pass its full path with -AntigravityPath.'
-    }
-    $AntigravityPath = (Resolve-Path -LiteralPath $AntigravityPath).ProviderPath
 }
 
 $roles = @{
@@ -92,29 +96,37 @@ $prompt = if ($SmokeTest) {
 }
 
 $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
-$kiloConfig = Join-Path $scratch.FullName 'kilo.json'
+$childEnvironment = @{}
 try {
     if ($Provider -eq 'Kilo') {
-        '{"permission":"deny","model":"kilo/kilo-auto/free","small_model":"kilo/kilo-auto/free","share":"disabled"}' |
-            Set-Content -LiteralPath $kiloConfig -Encoding utf8
+        $childEnvironment.KILO_CONFIG_CONTENT = @{
+            permission = 'deny'; model = $route.Model; small_model = $route.BackgroundModel; share = 'disabled'
+        } | ConvertTo-Json -Compress
         $executable = $node.Source
-        $nativeArguments = @($kiloEntry, 'run', '--dir', $scratch.FullName, '--pure', '--agent', 'plan', '--model', 'kilo/kilo-auto/free', '--format', 'json', '--', $prompt)
+        $nativeArguments = @($launcher, 'run', '--dir', $scratch.FullName, '--pure', '--agent', 'plan', '--model', $route.Model, '--format', 'json', '--', $prompt)
     } elseif ($Provider -eq 'Antigravity') {
-        $executable = $AntigravityPath
-        $nativeArguments = @('--sandbox', '--mode', 'plan', '--model', 'gemini-4-hydrogen-low', '--output-format', 'json', '-p', $prompt)
+        $executable = $launcher
+        $nativeArguments = @('--sandbox', '--mode', 'plan', '--model', $route.Model, '--output-format', 'json', '-p', $prompt)
     } else {
-        $executable = $CopilotPath
-        $nativeArguments = @('--no-auto-update', '--no-ask-user', '--no-custom-instructions', '--disable-builtin-mcps', '--available-tools=none', '--output-format', 'json', '-p', $prompt)
+        $executable = $launcher
+        $nativeArguments = @('--no-auto-update', '--no-ask-user', '--no-custom-instructions', '--disable-builtin-mcps', '--available-tools=none', '--model', $route.Model, '--output-format', 'json', '-p', $prompt)
     }
+    $preflight = Get-WorkstationProviderPreflight -Provider $Provider -EvidencePath $PreflightPath -LauncherPath $launcher
+    if ($PreflightResult) { $PreflightResult.Value = $preflight }
+    Write-Information -MessageData $preflight -Tags 'WorkstationProviderPreflight'
+    if ($preflight.Decision -ne 'ALLOW') {
+        $failure = [InvalidOperationException]::new("Provider preflight $($preflight.Decision) ($($preflight.Reason)).")
+        $failure.Data['ExecutionStatus'] = 'BLOCKED'
+        $failure.Data['Started'] = $false
+        throw $failure
+    }
+
     try {
-        $run = Invoke-WorkstationProcess -FilePath $executable -Arguments $nativeArguments -WorkingDirectory $scratch.FullName -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp
+        $run = Invoke-WorkstationProcess -Environment $childEnvironment -FilePath $executable -Arguments $nativeArguments -WorkingDirectory $scratch.FullName -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp
     } catch {
         throw "$Provider could not start or complete its isolated worker."
     }
 } finally {
-    if (Test-Path -LiteralPath $kiloConfig) {
-        Remove-Item -LiteralPath $kiloConfig -ErrorAction SilentlyContinue
-    }
     Remove-Item -LiteralPath $scratch.FullName -ErrorAction SilentlyContinue
 }
 
