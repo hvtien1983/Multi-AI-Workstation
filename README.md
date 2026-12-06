@@ -75,9 +75,23 @@ Khai báo `-DataClassification PUBLIC` hoặc `SYNTHETIC` trước khi gửi tá
 
 Với nhật ký mới, chỉ metadata được lưu. Prompt, phản hồi và lỗi thô không được ghi vào JSONL. Phản hồi được phép vẫn trả trong kết quả Council. Nhật ký cũ vẫn đọc được và có thể chứa nội dung. Thư mục tạm và quyền CLI giảm ngữ cảnh mặc định, chưa được kiểm chứng là ranh giới cấm provider đọc toàn bộ tệp hoặc kết nối đã cấu hình. Chỉ chạy với dữ liệu đã kiểm tra và provider đã được cấp phép.
 
-## Toàn vẹn nhật ký Council
+## Giới hạn đầu ra
 
-Truyền `-MaxResponseWords 200` khi tác vụ cần giới hạn phản hồi. Council đếm mỗi nhóm ký tự ngăn bằng khoảng trắng có chứa ít nhất một chữ hoặc số Unicode là một từ. Ký hiệu đứng riêng không tính. Cụm tiếng Nhật hoặc tiếng Trung không có khoảng trắng tính là một nhóm, theo quy tắc này. Phản hồi được giữ nguyên, kể cả khi vượt giới hạn. Council không gọi lại agent để rút gọn.
+Dùng `-OutputConstraints @{ TargetWords = 200; MaxWords = 239 }` với Bridge và Council. `MaxWords` là mức tối đa tính bao gồm. “Dưới 240 từ” tương đương `MaxWords = 239`. `TargetWords` là mục tiêu tùy chọn và phải nhỏ hơn hoặc bằng mức tối đa. Chỉ vượt mức tối đa mới gây `ValidationStatus = FAIL`.
+
+```powershell
+$limits = @{ TargetWords = 200; MaxWords = 239 }
+./Invoke-WorkstationAgent.ps1 -Mode RESEARCH -DataClassification PUBLIC -PreflightPath $preflight -OutputConstraints $limits -AsResult -Task 'Compare the supplied publication schedules.'
+./Invoke-WorkstationCouncil.ps1 -Mode RESEARCH -DataClassification PUBLIC -PreflightPath $preflight -OutputConstraints $limits -Task 'Compare the supplied publication schedules.'
+```
+
+Đặt giới hạn trong cấu hình và bỏ chỉ dẫn độ dài khỏi `Task`. Khi phát hiện một dạng chỉ dẫn độ dài tiếng Việt hoặc tiếng Anh trong đề bài, Workstation dừng và yêu cầu làm rõ. Workstation không trích xuất số từ từ văn bản tự do. Tham số Council `-MaxResponseWords` vẫn nhận số nguyên dương và ánh xạ vào `MaxWords`. Nếu truyền cả hai, hai giá trị tối đa phải khớp.
+
+Bridge và Council đếm mỗi nhóm ký tự ngăn bằng khoảng trắng chứa ít nhất một chữ hoặc số Unicode là một từ. Ký hiệu đứng riêng không tính. Cụm tiếng Nhật hoặc tiếng Trung không có khoảng trắng tính là một nhóm. Phản hồi có ràng buộc được giữ nguyên, kể cả khi vượt giới hạn. Workstation không tự gọi lại agent.
+
+Bridge với `-AsResult` trả `Reply`, `OutputConstraints`, `WordCount`, `TargetExceeded` (nếu có mục tiêu) và các trạng thái. Khi bỏ `-AsResult`, stdout vẫn là chuỗi và có thể lấy metadata qua `-InformationVariable`. Council ghi cấu hình và kết quả kiểm tra vào nhật ký metadata-only.
+
+## Toàn vẹn nhật ký Council
 
 - `Status` là trạng thái thực thi như trước. Mã thoát `0` hoặc `1` vẫn phản ánh việc thực thi.
 - `ValidationStatus` cho biết kiểm tra giới hạn từ đạt, không đạt hoặc chưa thực hiện. `AcceptanceStatus` kết hợp trạng thái thực thi và kiểm tra đầu ra. Khi không đặt giới hạn, kết quả thực thi thành công có nghiệm thu `NOT TESTED`.

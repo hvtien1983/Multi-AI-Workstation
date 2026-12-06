@@ -13,3 +13,5 @@ Run `Invoke-WorkstationAgent.ps1` with PowerShell 7. Copilot is the default. Sel
 The bridge requires an explicit -DataClassification PUBLIC or SYNTHETIC for tasks sent to any provider. Verify the classification before calling the bridge. Omitted and disallowed classifications must stay blocked. Smoke tests send fixed synthetic text. Council journals contain decision metadata and status, while eligible replies are returned in the command result.
 
 Before calling any provider, obtain current Owner-confirmed cost evidence and pass -PreflightPath as described in README.md. ASK and SKIP never start a provider, including smoke tests. Use FAST when the required evidence is unavailable.
+
+Declare response length through -OutputConstraints only. MaxWords is inclusive and mandatory when a constraint is supplied. TargetWords is optional. Clarify conflicts before dispatch and keep length instructions out of -Task.

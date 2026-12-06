@@ -36,7 +36,13 @@ param(
     [string] $PreflightPath,
 
     [Parameter(DontShow)]
-    [ref] $PreflightResult
+    [ref] $PreflightResult,
+
+    [Parameter(ParameterSetName = 'Task')]
+    [System.Collections.IDictionary] $OutputConstraints,
+
+    [Parameter(ParameterSetName = 'Task')]
+    [switch] $AsResult
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,6 +62,8 @@ if ($policy.Decision -ne 'ALLOW') {
     $failure.Data['PolicyReason'] = $policy.Reason
     throw $failure
 }
+. (Join-Path $PSScriptRoot 'WorkstationOutputConstraints.ps1')
+$constraints = Resolve-WorkstationOutputConstraints -Task $Task -Constraints $OutputConstraints -HasConstraints:($PSBoundParameters.ContainsKey('OutputConstraints'))
 . (Join-Path $PSScriptRoot 'WorkstationProcess.ps1')
 . (Join-Path $PSScriptRoot 'WorkstationProviderPreflight.ps1')
 $route = Get-WorkstationProviderRoute -Provider $Provider
@@ -92,7 +100,8 @@ $expected = @{
 $prompt = if ($SmokeTest) {
     "Reply with exactly this text: $expected"
 } else {
-    "You are an advisory agent. $($roles[$Mode]) Work only with the material supplied below.`n`nTask:`n$Task"
+    $outputInstruction = Get-WorkstationOutputInstruction -Constraints $constraints
+    "You are an advisory agent. $($roles[$Mode]) Work only with the material supplied below.`n`n${outputInstruction}Task:`n$Task"
 }
 
 $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
@@ -159,7 +168,7 @@ if ($Provider -eq 'Antigravity') {
     }
     $reply = $messages -join "`n"
 }
-if (-not $PreserveReplyWhitespace) {
+if (-not $PreserveReplyWhitespace -and -not $constraints -and -not $AsResult) {
     $reply = $reply.Trim()
 }
 if ([string]::IsNullOrWhiteSpace($reply)) {
@@ -174,5 +183,17 @@ if ($outputPolicy.Decision -ne 'ALLOW') {
     $failure.Data['ExecutionStatus'] = 'BLOCKED'
     $failure.Data['PolicyReason'] = $outputPolicy.Reason
     throw $failure
+}
+if ($constraints -or $AsResult) {
+    $validation = Test-WorkstationOutputLength -Constraints $constraints -Reply $reply
+    $outcome = @{
+        Provider = $Provider; Status = 'PASS'; ExecutionStatus = 'PASS'; Started = $run.Started
+        AcceptanceStatus = $validation.ValidationStatus
+    } + $validation
+    if ($constraints) { $outcome.OutputConstraints = $constraints }
+    Write-Information -MessageData $outcome -Tags 'WorkstationOutputValidation'
+    if ($AsResult) {
+        return $outcome + @{ Reply = $reply }
+    }
 }
 $reply

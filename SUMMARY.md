@@ -1,6 +1,6 @@
 # Multi-AI Workstation — Trạng thái ngày 06/12/2026
 
-Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline cục bộ đã commit là 8e90dd9 (HARDENING-002B). Project Owner đã nghiệm thu HARDENING-003 ở mức Local Acceptance.
+Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline cục bộ là e3ff987 (HARDENING-003). Project Owner đã nghiệm thu HARDENING-003 ở mức Local Acceptance.
 
 ## Đã kiểm chứng
 
@@ -30,6 +30,10 @@ Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983
 ## Trạng thái HARDENING-003
 
 COST-02 là LOCAL PASS theo nghiệm thu của Project Owner. Bridge trực tiếp chưa có nhật ký bền vững đầy đủ. Xác minh hạn mức tự động và vận hành với provider thật trên baseline này vẫn NOT TESTED. Mỗi lượt cần bằng chứng có thời hạn do Owner xác nhận. ASK và SKIP chặn khởi chạy provider.
+
+## Trạng thái HARDENING-004
+
+Bridge và Council dùng cùng `OutputConstraints` để tạo prompt và nghiệm thu. Project Owner đã phê duyệt Local Acceptance cho HARDENING-004. BUG-004 là LOCAL PASS. Nghiệm thu MVP có giám sát vẫn đang chờ.
 
 ## Giới hạn đã biết
 

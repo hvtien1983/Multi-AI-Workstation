@@ -100,7 +100,7 @@ if (mode === 'idle') {
 }
 '@
     Set-Content -LiteralPath $fixtureScript -Value $source -Encoding utf8NoBOM
-    foreach ($name in 'WorkstationProcess.ps1','WorkstationProcessJob.cs','Invoke-WorkstationCouncil.ps1','Read-WorkstationJournal.ps1','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1') {
+    foreach ($name in 'WorkstationProcess.ps1','WorkstationProcessJob.cs','Invoke-WorkstationCouncil.ps1','Read-WorkstationJournal.ps1','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1','WorkstationOutputConstraints.ps1') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
@@ -109,12 +109,14 @@ if (mode === 'idle') {
     New-ProviderPreflightFixture -LauncherPath (Join-Path $fixture 'fake-cli.cmd') |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $fixture 'preflight.json') -Encoding utf8NoBOM
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult)
+param($Provider, $Mode, $Task, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult)
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Value $Provider -Encoding utf8NoBOM
 if ($Provider -notin 'Antigravity','Copilot') { throw 'Unexpected provider in offline fixture.' }
 $env:WORKSTATION_FAKE_PROVIDER = $Provider
 $fake = Join-Path $PSScriptRoot 'fake-cli.cmd'
-& (Join-Path $PSScriptRoot 'RealBridge.ps1') -Provider $Provider -Mode $Mode -Task $Task -DataClassification $DataClassification -PreserveReplyWhitespace:$PreserveReplyWhitespace -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp -CopilotPath $fake -AntigravityPath $fake -PreflightPath (Join-Path $PSScriptRoot 'preflight.json') -PreflightResult $PreflightResult
+$limit = @{}
+if ($PSBoundParameters.ContainsKey('OutputConstraints')) { $limit.OutputConstraints = $OutputConstraints }
+& (Join-Path $PSScriptRoot 'RealBridge.ps1') -AsResult:$AsResult @limit -Provider $Provider -Mode $Mode -Task $Task -DataClassification $DataClassification -PreserveReplyWhitespace:$PreserveReplyWhitespace -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp -CopilotPath $fake -AntigravityPath $fake -PreflightPath (Join-Path $PSScriptRoot 'preflight.json') -PreflightResult $PreflightResult
 '@
     Set-Content -LiteralPath (Join-Path $fixture 'Invoke-WorkstationAgent.ps1') -Value $proxy -Encoding utf8NoBOM
 

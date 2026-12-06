@@ -15,7 +15,7 @@ function Assert-Check([bool] $Condition, [string] $Description) {
 
 try {
     Copy-Item -LiteralPath (Join-Path $root 'Invoke-WorkstationAgent.ps1') -Destination (Join-Path $fixture 'RealBridge.ps1')
-    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1') {
+    foreach ($name in 'Invoke-WorkstationCouncil.ps1','Test-Workstation.ps1','Read-WorkstationJournal.ps1','WorkstationProcess.ps1','WorkstationProcessJob.cs','WorkstationDataPolicy.ps1','WorkstationProviderPreflight.ps1','WorkstationOutputConstraints.ps1') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $fixture
     }
     $fakeKilo = Join-Path $fixture 'node_modules/@kilocode/cli/bin'
@@ -24,6 +24,7 @@ try {
     $fakeSource = @'
 const provider = process.env.FIX001_PROVIDER;
 if (provider === 'Kilo') {
+  if (process.env.FIX001_PROMPT) require('node:fs').writeFileSync(process.env.FIX001_PROMPT, JSON.stringify(process.argv.at(-1)));
   const config = JSON.parse(process.env.KILO_CONFIG_CONTENT);
   if (config.model !== 'kilo/kilo-auto/free' || config.small_model !== config.model || !process.argv.includes(config.model)) {
     throw new Error('Kilo fixture received an unpinned model');
@@ -51,7 +52,7 @@ if (process.env.FIX001_FAIL === provider) {
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $fixtureEvidence -Encoding utf8NoBOM
 
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult)
+param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult)
 $env:FIX001_PROVIDER = $Provider
 $env:FIX001_SMOKE = [string] $SmokeTest.IsPresent
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Encoding utf8NoBOM -Value ($Provider + ':' + $Mode)
@@ -63,6 +64,8 @@ if ($SmokeTest) {
     $params.SmokeTest = $true
 } else {
     $params.Task = $Task
+    if ($PSBoundParameters.ContainsKey('OutputConstraints')) { $params.OutputConstraints = $OutputConstraints }
+    $params.AsResult = $AsResult
     $params.DataClassification = $DataClassification
     $params.Mode = $Mode
     $params.PreserveReplyWhitespace = $PreserveReplyWhitespace
@@ -285,11 +288,95 @@ if ($SmokeTest) {
     Assert-Check ($journal.IsComplete -and @($journal.Events | Where-Object {$_.Data.Preflight}).Count -eq 3 -and
         $rawJournal -notmatch 'fixture-account|FAKE_ONLY_OVERRIDE|Synthetic cost check|Synthetic eligible reply|preflight-case.json') 'journal records safe preflight metadata only'
     Write-Output 'PASS: cost preflight matrix, direct and smoke denial, eligible-only Council launches and metadata-only journal'
+    $seenPrompt = Join-Path $fixture 'prompt.json'
+    $env:FIX001_PROMPT = $seenPrompt
+    $rules = @{ TargetWords = 215; MaxWords = 240 }
+    foreach ($count in 239,240,241) {
+        $env:FIX001_REPLY = '  ' + ('từ ' * ($count - 3)) + "English`n日本語`t中文  😀`n"
+        $directResult = & $bridge -Provider Kilo -Mode RESEARCH -Task 'Synthetic structured check' -DataClassification SYNTHETIC -OutputConstraints $rules -AsResult
+        $directPrompt = Get-Content -LiteralPath $seenPrompt -Raw | ConvertFrom-Json
+        $global:LASTEXITCODE = 0
+        $councilResult = & $council -Providers Kilo,Copilot -Mode RESEARCH -Task 'Synthetic structured check' -DataClassification SYNTHETIC -OutputConstraints $rules | ConvertFrom-Json
+        $code = $LASTEXITCODE
+        $councilPrompt = Get-Content -LiteralPath $seenPrompt -Raw | ConvertFrom-Json
+        $expected = if ($count -le 240) { 'PASS' } else { 'FAIL' }
+        Assert-Check ($directResult.Reply -ceq $env:FIX001_REPLY -and $directResult.TargetExceeded -and
+            $directResult.ValidationStatus -eq $expected -and $directResult.AcceptanceStatus -eq $expected -and
+            $directResult.ExecutionStatus -eq 'PASS' -and $directResult.WordCount -eq $count) "direct result at $count words"
+        Assert-Check ($code -eq 0 -and $councilResult.ExecutionStatus -eq 'PASS' -and $councilResult.AcceptanceStatus -eq $expected -and
+            @($councilResult.Results | Where-Object {$_.ValidationStatus -eq $expected -and $_.WordCount -eq $count -and $_.Reply -ceq $env:FIX001_REPLY}).Count -eq 2) "Council result at $count words with legacy exit code"
+        Assert-Check ($directPrompt -ceq $councilPrompt -and $directPrompt.Contains('use at most 240 words (inclusive)') -and
+            $directPrompt.Contains('Aim for 215 words as a guideline.')) 'same prompt generated and sent by both entry points'
+        $journal = & $reader -Path $councilResult.LogPath
+        $providerEvents = @($journal.Events | Where-Object Type -eq 'provider_completed')
+        Assert-Check ($journal.IsComplete -and $journal.Events[0].Data.OutputConstraints.TargetWords -eq 215 -and
+            $journal.Events[-1].Data.OutputConstraints.MaxWords -eq 240 -and $providerEvents.Count -eq 2 -and
+            @($providerEvents | Where-Object {$_.Data.WordCount -eq $count -and $_.Data.OutputConstraints.MaxWords -eq 240 -and $_.Data.TargetExceeded}).Count -eq 2) 'journal records canonical constraints, count and target result'
+        $raw = Get-Content -LiteralPath $councilResult.LogPath -Raw
+        Assert-Check ($raw -notmatch 'Synthetic structured check|日本語|"Reply"|"Prompt"') 'no prompt or reply in journal'
+    }
+    $env:FIX001_PROVIDER = 'Kilo'
+    $limitedText = & (Join-Path $fixture 'RealBridge.ps1') -Provider Kilo -Mode RESEARCH -Task 'Strict below fixture' -DataClassification SYNTHETIC -PreflightPath $fixtureEvidence -OutputConstraints @{ MaxWords = 239 } -InformationVariable information
+    $record = @($information | Where-Object {$_.Tags -contains 'WorkstationOutputValidation'})
+    Assert-Check ($limitedText -ceq $env:FIX001_REPLY -and $record.Count -eq 1 -and $record[0].MessageData.OutputConstraints.MaxWords -eq 239 -and
+        $record[0].MessageData.ValidationStatus -eq 'FAIL') 'direct legacy string output remains intact, strict below 240 uses 239'
+
+    $startCount = @(Get-Content -LiteralPath $env:FIX001_STARTS).Count
+    $badRules = @(
+        @{ MaxWords = 239; TargetWords = 240 },
+        @{ TargetWords = 120 },
+        @{},
+        @{ MaxWords = $null },
+        @{ MaxWords = -1 },
+        @{ MaxWords = 0 },
+        @{ MaxWords = 1.5 },
+        @{ MaxWords = '200' },
+        @{ MaxWords = 200; TargetWords = $null },
+        @{ MaxWords = 200; TargetWords = 0 },
+        @{ MaxWords = 200; TargetWords = -1 }
+    )
+    foreach ($invalid in $badRules) {
+        foreach ($entryPoint in $real,$council) {
+            try {
+                $null = & $entryPoint -Mode CONSULT -Task 'Synthetic invalid configuration' -DataClassification SYNTHETIC -OutputConstraints $invalid
+                throw 'Unexpected success for invalid configuration'
+            } catch {
+                Assert-Check ($_.Exception.Message -match 'requires MaxWords|positive whole number|Conflicting output') "invalid constraints blocked before dispatch ($entryPoint) [$($invalid | ConvertTo-Json -Compress)] $($_.Exception.Message)"
+            }
+        }
+    }
+    foreach ($freeText in 'Reply in under 240 words.','Trả lời dưới 240 từ.','Use at most 239 words.') {
+        foreach ($entryPoint in $real,$council) {
+            try {
+                $null = & $entryPoint -Mode CONSULT -Task $freeText -DataClassification SYNTHETIC -OutputConstraints @{ MaxWords = 300 }
+                throw 'Unexpected success with a Task length directive'
+            } catch {
+                Assert-Check ($_.Exception.Message -match 'Output length appears in Task') 'recognized free-text directive blocks dispatch'
+            }
+        }
+    }
+    try {
+        $null = & $council -Task 'Synthetic conflicting knobs' -DataClassification SYNTHETIC -MaxResponseWords 300 -OutputConstraints @{ MaxWords = 239 }
+        throw 'Unexpected success with conflicting maxima'
+    } catch {
+        Assert-Check ($_.Exception.Message -match 'Conflicting output constraints') 'structured/legacy conflict blocks dispatch'
+    }
+    foreach ($badLegacyLimit in 0, -1, 1.5, '1.5', '2147483648') {
+        try {
+            $null = & $council -Task 'Synthetic invalid legacy limit' -DataClassification SYNTHETIC -MaxResponseWords $badLegacyLimit
+            throw 'Unexpected success for invalid legacy limit'
+        } catch {
+            Assert-Check ($_.Exception.Message -match 'MaxResponseWords' -and $_.Exception.Message -notmatch 'Unexpected success') 'invalid legacy limit is rejected without rounding'
+        }
+    }
+    Assert-Check (@(Get-Content -LiteralPath $env:FIX001_STARTS).Count -eq $startCount) 'no native launches for malformed or conflicting constraints'
+    Write-Output 'PASS: structured 239/240/241, unicode, target versus maximum, same dispatch instructions, direct output, JSONL and conflicts'
+
 
 } finally {
     [Console]::OutputEncoding = $oldEncoding
     $env:Path = $oldPath
-    foreach ($key in 'FIX001_PROVIDER','FIX001_SMOKE','FIX001_REPLY','FIX001_FAIL','FIX001_STARTS') {
+    foreach ($key in 'FIX001_PROVIDER','FIX001_SMOKE','FIX001_REPLY','FIX001_FAIL','FIX001_STARTS','FIX001_PROMPT') {
         Remove-Item "Env:$key" -ErrorAction SilentlyContinue
     }
     $tempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar

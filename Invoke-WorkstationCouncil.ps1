@@ -11,8 +11,8 @@ param(
     [ValidateSet('Copilot', 'Kilo', 'Antigravity')]
     [string[]] $Providers = @('Copilot', 'Kilo'),
 
-    [ValidateRange(1, [int]::MaxValue)]
-    [int] $MaxResponseWords,
+    [ValidatePattern('^[0-9]+$')]
+    [string] $MaxResponseWords,
 
     [ValidateRange(1, 86400)]
     [int] $TimeoutSeconds = 150,
@@ -23,12 +23,18 @@ param(
 
     [string] $DataClassification = 'UNKNOWN',
 
-    [string] $PreflightPath
+    [string] $PreflightPath,
+
+    [System.Collections.IDictionary] $OutputConstraints
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WorkstationProcess.ps1')
 . (Join-Path $PSScriptRoot 'WorkstationDataPolicy.ps1')
+. (Join-Path $PSScriptRoot 'WorkstationOutputConstraints.ps1')
+$constraints = Resolve-WorkstationOutputConstraints -Task $Task -Constraints $OutputConstraints -HasConstraints:($PSBoundParameters.ContainsKey('OutputConstraints')) -LegacyMaxWords $MaxResponseWords -HasLegacyMax:($PSBoundParameters.ContainsKey('MaxResponseWords'))
+$constraintParameters = @{}
+if ($constraints) { $constraintParameters.OutputConstraints = $constraints }
 $policy = Get-WorkstationDataDecision -Classification $DataClassification -Text $Task
 $Providers = @($Providers | Sort-Object -Unique)
 if ($Providers.Count -lt 2) {
@@ -55,12 +61,10 @@ $bridge = Join-Path $PSScriptRoot 'Invoke-WorkstationAgent.ps1'
 $logDirectory = Join-Path $PSScriptRoot '.workstation/tasks'
 $null = [IO.Directory]::CreateDirectory($logDirectory)
 $taskId = [guid]::NewGuid().ToString()
-$validateLength = $PSBoundParameters.ContainsKey('MaxResponseWords')
-$providerTask = $Task
 $taskData = @{ Mode = $Mode; Providers = $Providers; TimeoutSeconds = $TimeoutSeconds; ProviderTimeoutSeconds = $timeouts; Policy = $policy; ContentStored = $false }
-if ($validateLength) {
-    $providerTask += "`n`nKeep the response to at most $MaxResponseWords words."
-    $taskData.MaxResponseWords = $MaxResponseWords
+if ($constraints) {
+    $taskData.OutputConstraints = $constraints
+    $taskData.MaxResponseWords = $constraints.MaxWords
 }
 $logPath = Join-Path $logDirectory "$taskId.jsonl"
 
@@ -77,6 +81,7 @@ Add-TaskEvent 'task_started' $taskData
 $results = foreach ($providerName in $Providers) {
     $stop = Get-WorkstationStopReason @stopParameters
     $result = @{ Provider = $providerName; Status = 'FAIL'; ValidationStatus = 'NOT TESTED'; Started = $false }
+    if ($constraints) { $result.OutputConstraints = $constraints }
     if ($policy.Decision -ne 'ALLOW') {
         $result.ExecutionStatus = 'BLOCKED'
         $result.PolicyReason = $policy.Reason
@@ -89,9 +94,7 @@ $results = foreach ($providerName in $Providers) {
         $preflight = $null
         try {
             $result.Started = $true
-            $result.Reply = & $bridge -Provider $providerName -Mode $Mode -Task $providerTask -PreserveReplyWhitespace -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification -PreflightPath $PreflightPath -PreflightResult ([ref]$preflight) @stopParameters
-            $result.Status = 'PASS'
-            $result.ExecutionStatus = 'PASS'
+            $result = & $bridge -Provider $providerName -Mode $Mode -Task $Task -AsResult -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification -PreflightPath $PreflightPath -PreflightResult ([ref]$preflight) @stopParameters @constraintParameters
         } catch {
             $result.Error = 'Provider execution failed. Check the execution status and provider setup.'
             $data = $_.Exception.Data
@@ -101,15 +104,6 @@ $results = foreach ($providerName in $Providers) {
             if ($data.Contains('Started')) { $result.Started = [bool]$data['Started'] }
         }
         if ($preflight) { $result.Preflight = $preflight }
-    }
-    if ($validateLength -and $result.Status -eq 'PASS') {
-        # Count whitespace-delimited tokens containing a Unicode letter or number.
-        $result.WordCount = [regex]::Matches($result.Reply, '\S+').Where({ $_.Value -match '[\p{L}\p{N}]' }).Count
-        $result.ValidationStatus = 'PASS'
-        if ($result.WordCount -gt $MaxResponseWords) {
-            $result.ValidationStatus = 'FAIL'
-            $result.ValidationError = "Response has $($result.WordCount) words, exceeding the limit of $MaxResponseWords."
-        }
     }
     $result.AcceptanceStatus = if ($result.Status -eq 'FAIL') { 'FAIL' } else { $result.ValidationStatus }
     Add-TaskEvent 'provider_completed' $result
@@ -143,6 +137,7 @@ $validationStatus = if ($results.ValidationStatus -contains 'FAIL') {
     'PASS'
 }
 $acceptanceStatus = if ($status -eq 'FAIL') { 'FAIL' } else { $validationStatus }
+if ($constraints) { $final.OutputConstraints = $constraints }
 $final.ValidationStatus = $validationStatus
 $final.AcceptanceStatus = $acceptanceStatus
 Add-TaskEvent 'task_completed' $final
@@ -152,6 +147,7 @@ Add-TaskEvent 'task_completed' $final
     ExecutionStatus = $executionStatus
     TimeoutScope = $final.TimeoutScope
     ValidationStatus = $validationStatus
+    OutputConstraints = $constraints
     AcceptanceStatus = $acceptanceStatus
     Policy = $policy
     LogPath = $logPath
