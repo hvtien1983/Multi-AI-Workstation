@@ -78,6 +78,10 @@ Mỗi bản ghi cần `VerifiedAtUtc` và `ExpiresAtUtc` là thời gian ISO 860
 
 `ALLOW` cho phép gọi. `ASK` yêu cầu xác minh lại. `SKIP` chặn điều kiện đã biết không đạt. Với Council, quyết định nằm trong `Results[].Preflight` và sự kiện `provider_completed`. Với Bridge độc lập, dùng `-InformationVariable preflight` để lấy metadata quyết định. Khi ASK hoặc SKIP, Bridge không khởi chạy CLI. Workstation không thử lại hoặc đổi tuyến.
 
+Khi PowerShell phân giải launcher mặc định sang thư mục khác, có thể truyền -CopilotPath và -AntigravityPath cho Bridge, Council hoặc Test-Workstation.ps1. Preflight tiếp tục kiểm tra launcher được chỉ định với cùng bằng chứng đã xác nhận.
+
+Khi CLI thoát lỗi, trả JSON không hợp lệ hoặc thiếu phản hồi, Bridge báo loại lỗi và bước kiểm tra tiếp theo. Kết quả Council có ErrorCode và Recovery cho các lỗi nhận diện được. Nhật ký chỉ lưu mã lỗi, cùng trạng thái thực thi hiện có.
+
 ## Timeout và hủy tác vụ trên Windows
 
 | Phạm vi | Mặc định | Tham số |
