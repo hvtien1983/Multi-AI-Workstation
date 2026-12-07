@@ -1,8 +1,27 @@
 # Multi-AI Workstation
 
-Codex Desktop điều phối và thực thi trên Windows. ChatGPT Project giữ yêu cầu và quyết định thiết kế. Android là điểm giao việc và theo dõi từ xa.
+**Google Antigravity** là **Điều phối viên chính (Main Coordinator)** trên Windows. ChatGPT Project (nhóm nghiệp vụ) giữ nghiên cứu nghiệp vụ, phản biện đầu bài và quyết định thiết kế (tài liệu gốc/báo cáo chính thức có thể qua Google Drive Handoff, còn spec kỹ thuật và bàn giao task cho agent chuẩn hóa bằng Markdown trong Git). **Codex CLI** chỉ đóng vai trò Executor cho code phức tạp thông qua kênh thực thi nội bộ sau khi Antigravity đã khoanh vùng ngữ cảnh hẹp nhất.
 
-## Chạy các agent
+## Kiến trúc điều phối Antigravity-first
+
+### Ma trận phân vai & model
+
+| Vai trò | Công cụ / Model | Phạm vi nhiệm vụ | Chính sách dữ liệu & hạn mức |
+| --- | --- | --- | --- |
+| Project Owner | — | Quyết định cuối, phê duyệt chi phí/phạm vi, nghiệm thu | Xác nhận preflight 0 USD cho kênh tham vấn |
+| Nghiệp vụ / Phản biện | ChatGPT Project | Nghiên cứu nghiệp vụ, phản biện đầu bài | Báo cáo chính thức qua Drive; spec kỹ thuật lưu Markdown trong Git |
+| Điều phối chính | Google Antigravity | Phân luồng, đọc repo khoanh vùng, viết `task_brief`, quản lý worktree, Verify Gate | Tổng hợp và kiểm chứng duy nhất trước khi trình Owner |
+| Đọc nhẹ / Code thông thường | Subagent nội bộ (`flash` / `flash_lite`) hoặc `Kilo Auto Free` | Đọc hiểu cấu trúc, tìm kiếm, boilerplate | Subagent nội bộ đọc được repo; **`Kilo Auto Free` chỉ nhận `PUBLIC` hoặc `SYNTHETIC`** |
+| Executor code phức tạp | Codex CLI (`Invoke-WorkstationExecutor.ps1`) | Logic lõi, refactor lớn, migration khó | Chỉ gọi sau khi Antigravity viết `task_brief` hẹp nhất; chặn `OPENAI_API_KEY` mặc định |
+| Tham vấn độc lập | `Copilot`, `Kilo`, `Antigravity` (`Invoke-WorkstationAgent.ps1`, `Invoke-WorkstationCouncil.ps1`) | `CONSULT`, `RESEARCH`, `AUDIT`, `COUNCIL` | Chỉ `PUBLIC` / `SYNTHETIC`, preflight 0 USD, nhật ký metadata-only |
+
+### Hai luồng thực hiện & Verify Gate
+
+- **Fast-track** (sửa lỗi nhỏ, task rõ phạm vi): Antigravity phân tích → tự xử lý hoặc giao subagent nội bộ (`flash` / `flash_lite`) → **Verify Gate** → báo Owner.
+- **Full-flow** (feature mới, đổi kiến trúc, bài toán phức tạp): Antigravity khảo sát repo, khoanh vùng file & viết `task_brief` gọn → tham vấn Council độc lập (nếu cần, trên tình huống `PUBLIC`/`SYNTHETIC`) → giao thực thi đúng chuyên môn → **Verify Gate** → báo Owner.
+- **Verify Gate bắt buộc:** Kiểm tra `git status` / `git diff` tại repo đích, chạy build/test sau lần sửa cuối, kiểm tra nhật ký JSONL bằng `Read-WorkstationJournal.ps1` (nếu có chạy Council/Executor) và chỉ báo cáo kết quả quan sát trực tiếp.
+
+## Kênh 1: Tham vấn công khai/giả lập (Agent & Council)
 
 Cần PowerShell 7, GitHub Copilot CLI và một tài khoản có quyền dùng Copilot. Trên Windows, có thể cài CLI qua `winget install GitHub.Copilot`. Giữ ngân sách sử dụng thêm ở 0 USD. Nếu CLI nằm ngoài thư mục cài mặc định của WinGet, truyền đường dẫn tệp thực thi bằng `-CopilotPath`.
 
@@ -19,7 +38,23 @@ Kilo cần Node.js và `npm install -g @kilocode/cli`. Script chọn `kilo/kilo-
 
 Antigravity cần CLI `agy` và tài khoản Google có quyền sử dụng Gemini. Script chọn `gemini-4-hydrogen-low`, chạy ở chế độ lập kế hoạch trong thư mục tạm. Workstation đặt giới hạn mặc định 45 giây. Kiểm tra hạn mức bằng `agy usage`. [Tài liệu Antigravity CLI](https://antigravity.google/docs/cli/headless/)
 
-Lệnh trả lời qua stdout và báo lỗi nếu CLI thoát thất bại hoặc thiếu phản hồi. `CONSULT`, `RESEARCH` và `AUDIT` dùng chỉ dẫn theo vai trò. Muốn lấy nhiều ý kiến, gọi cùng một tác vụ mẫu với từng nhà cung cấp và để Codex đối chiếu kết quả. Repo công khai chỉ chứa mã và ví dụ tổng hợp.
+Lệnh trả lời qua stdout và báo lỗi nếu CLI thoát thất bại hoặc thiếu phản hồi. `CONSULT`, `RESEARCH` và `AUDIT` dùng chỉ dẫn theo vai trò. Muốn lấy nhiều ý kiến, gọi cùng một tác vụ mẫu với từng nhà cung cấp và để Antigravity đối chiếu kết quả. Repo công khai chỉ chứa mã và ví dụ tổng hợp.
+
+## Kênh 2: Thực thi code nội bộ (`Invoke-WorkstationExecutor.ps1`)
+
+Kênh này tách bạch hoàn toàn với kênh tham vấn công khai/giả lập: chạy `codex exec` cục bộ trên tài khoản ChatGPT đã đăng nhập (chặn `OPENAI_API_KEY` và `CODEX_API_KEY` trừ khi truyền `-AllowApiKey`), không đẩy mã nguồn dự án sang API miễn phí bên thứ ba.
+
+- Tái sử dụng `WorkstationProcess.ps1` + `WorkstationProcessJob.cs` + `WorkstationTaskControl.ps1` để giới hạn thời gian (`-TimeoutSeconds`, mặc định 300 giây), hủy theo `-CancellationFile` hoặc `Stop-WorkstationCouncil.ps1 -TaskId <GUID>`, và ghi nhật ký metadata-only dưới `.workstation/tasks/<TaskId>.jsonl`.
+- Mặc định chạy với `-Sandbox read-only` để phân tích/đề xuất an toàn; chỉ truyền `-Sandbox workspace-write` (và `-Worktree` trên repo Git sạch khi cần cô lập thay đổi) khi tác vụ được phép ghi.
+- Tự động dò `codex.exe` từ `-CodexPath`, `PATH`, gói Microsoft Store `OpenAI.Codex` hoặc phần mở rộng VS Code OpenAI ChatGPT.
+
+```powershell
+pwsh -NoProfile -File ./Invoke-WorkstationExecutor.ps1 `
+  -TargetDirectory 'C:\path\to\target-repository' `
+  -TaskBriefPath './path/to/task-brief.md' `
+  -Sandbox read-only `
+  -TimeoutSeconds 300
+```
 
 ## Preflight chi phí trước mỗi lượt gọi
 
@@ -130,18 +165,18 @@ Từ PowerShell 7, gửi cùng một tác vụ mẫu cho các agent đã chọn:
 ./Invoke-WorkstationCouncil.ps1 -Mode AUDIT -PreflightPath $preflight -Providers Copilot,Kilo,Antigravity -DataClassification SYNTHETIC -Task 'Review this example: use one JSON Lines log per task.'
 ```
 
-Council chạy các agent độc lập với cùng nội dung. Codex đọc `Results` để đối chiếu nhận xét và tổng hợp cho người giao việc. Mặc định dùng Copilot và Kilo. Chỉ gửi tác vụ công khai hoặc tác vụ mẫu nếu danh sách có Kilo.
+Council chạy các agent độc lập với cùng nội dung. Antigravity đọc `Results` để đối chiếu nhận xét và tổng hợp cho người giao việc. Mặc định dùng Copilot và Kilo. Chỉ gửi tác vụ công khai hoặc tác vụ mẫu nếu danh sách có Kilo.
 
 Mỗi lượt tạo một tệp `.workstation/tasks/<TaskId>.jsonl` lưu cục bộ và được Git bỏ qua. Nhật ký mới ghi chế độ, thời điểm UTC, quyết định chính sách, trạng thái và số từ của từng agent nếu có. Tiến trình Council ghi riêng mỗi tệp nên các lượt chạy đồng thời không cùng ghi một tệp. Khi một agent lỗi hoặc hết thời hạn riêng, Council giữ kết quả đã thu được và tiếp tục nếu cả lượt còn thời gian và chưa bị hủy. Council trả mã thoát `1` khi thực thi không thành công. Nếu tiến trình bị ngắt, tệp giữ các sự kiện đã ghi và có thể thiếu sự kiện `task_completed`.
 
 | Thành phần | Trạng thái |
 | --- | --- |
-| Codex Desktop | Điều phối và thực thi |
+| Google Antigravity | Điều phối viên chính (Main Coordinator) và Verify Gate |
+| Codex CLI (`Invoke-WorkstationExecutor.ps1`) | Kênh thực thi nội bộ cho code phức tạp (`codex exec` headless) |
 | GitHub Copilot CLI | Script đã vượt qua bài kiểm thử `-SmokeTest` trên Windows |
-| Kilo CLI | Auto Free đã trả về `KILO_BRIDGE_OK` với chi phí báo cáo bằng 0 |
-| Google Antigravity | Gemini 4 Hydrogen (Low) đã trả về `ANTIGRAVITY_BRIDGE_OK` |
-| ChatGPT Project | Đã đọc ngữ cảnh khởi động |
-| Codex Android | FAST đạt phía PC. AND-01C và SKILL-02 đạt với Gemini và Kilo. Copilot trong Android Council chưa được thử vì chưa xác minh được hạn mức. |
+| Kilo CLI | Auto Free đã trả về `KILO_BRIDGE_OK` với chi phí báo cáo bằng 0 (`PUBLIC`/`SYNTHETIC` only) |
+| Google Antigravity CLI (`agy`) | Gemini 4 Hydrogen (Low) đã trả về `ANTIGRAVITY_BRIDGE_OK` |
+| ChatGPT Project | Nghiệp vụ, định hướng và phản biện đầu bài |
 
 ## Trạng thái baseline
 
