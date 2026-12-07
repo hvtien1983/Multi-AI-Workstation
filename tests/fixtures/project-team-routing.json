@@ -1,0 +1,30 @@
+{
+  "purpose": "Documentation fixture with synthetic references only",
+  "accounts": {
+    "copilot-shared": {
+      "provider": "Copilot",
+      "quotaSource": "GitHub Usage/Billing",
+      "quotaStatus": "UNKNOWN",
+      "windows": null
+    }
+  },
+  "agents": {
+    "antigravity": { "provider": "Antigravity", "channel": "coordinator" },
+    "codex": { "provider": "Codex", "channel": "internal-executor" },
+    "copilot": { "provider": "Copilot", "channel": "advisory", "accountRef": "copilot-shared" },
+    "kilo": { "provider": "Kilo", "channel": "advisory" }
+  },
+  "teams": {
+    "banh-beo-v1": { "name": "Bánh bèo", "roles": { "coordinator": "antigravity", "executor": "codex", "reviewer": "copilot" } },
+    "than-sam-v1": { "name": "Thần sấm", "roles": { "coordinator": "antigravity", "executor": "codex", "reviewer": "kilo", "reserveReviewer": "copilot" } },
+    "than-sam-v2": { "name": "Thần sấm", "roles": { "coordinator": "antigravity", "executor": "codex", "reviewer": "copilot" } }
+  },
+  "projects": {
+    "project-a": { "workspaceRef": "workspace-a", "teamVersion": "banh-beo-v1" },
+    "project-b": { "workspaceRef": "workspace-b", "teamVersion": "than-sam-v2" }
+  },
+  "taskSnapshots": [
+    { "taskRef": "synthetic-a", "projectRef": "project-a", "workspaceRef": "workspace-a", "teamVersion": "banh-beo-v1" },
+    { "taskRef": "synthetic-b", "projectRef": "project-b", "workspaceRef": "workspace-b", "teamVersion": "than-sam-v1" }
+  ]
+}

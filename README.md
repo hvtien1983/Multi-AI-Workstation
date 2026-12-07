@@ -2,6 +2,8 @@
 
 **Google Antigravity** là **Điều phối viên chính (Main Coordinator)** trên Windows. ChatGPT Project (nhóm nghiệp vụ) giữ nghiên cứu nghiệp vụ, phản biện đầu bài và quyết định thiết kế (tài liệu gốc/báo cáo chính thức có thể qua Google Drive Handoff, còn spec kỹ thuật và bàn giao task cho agent chuẩn hóa bằng Markdown trong Git). **Codex CLI** chỉ đóng vai trò Executor cho code phức tạp thông qua kênh thực thi nội bộ sau khi Antigravity đã khoanh vùng ngữ cảnh hẹp nhất.
 
+[Hướng dẫn phân tuyến và theo dõi hạn mức](OPERATING-GUIDE.md)
+
 ## Kiến trúc điều phối Antigravity-first
 
 ### Ma trận phân vai & model
