@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Giới thiệu Multi-AI Workstation và thử các tác vụ JavaScript ngay trên trình duyệt.">
+  <title>Multi-AI Workstation</title>
+  <link rel="stylesheet" href="main.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <header class="site-header shell">
+    <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">✳</span> Multi-AI Workstation</a>
+    <nav aria-label="Điều hướng"><a href="#agents">Các agent</a><a href="#lab">Phòng thử nghiệm ↗</a></nav>
+  </header>
+  <main>
+    <section class="hero shell" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> ĐIỀU PHỐI AI TRÊN WINDOWS</p>
+        <h1 id="title">Nhiều AI.<br><em>Một nơi điều phối.</em></h1>
+        <p class="intro">Giao một tác vụ cho Codex để lấy ý kiến độc lập từ Copilot, Kilo và Gemini. Kết quả được đối chiếu và lưu theo từng tác vụ.</p>
+        <a class="cta" href="#lab">Thử luồng tác vụ <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="diagram" aria-label="Codex điều phối ba agent">
+        <div class="diagram-caption"><span>● &nbsp; WORKSTATION</span><span>WINDOWS / ANDROID</span></div>
+        <div class="orchestrator"><span class="core-icon" aria-hidden="true">✳</span><strong>Codex</strong><small>Điều phối &amp; thực thi</small></div>
+        <div class="branches" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="nodes"><span>Copilot</span><span>Kilo</span><span>Gemini</span></div>
+      </div>
+    </section>
+
+    <section class="shell section" id="agents" aria-labelledby="agents-title">
+      <div class="section-head"><div><p class="eyebrow">CÁC CẦU NỐI ĐÃ KIỂM THỬ</p><h2 id="agents-title">Ba nguồn ý kiến độc lập</h2></div></div>
+      <div class="agent-grid">
+        <article><span class="agent-icon copilot" aria-hidden="true">◈</span><h3>GitHub Copilot</h3><p>Tham vấn kỹ thuật và rà soát phương án qua Copilot CLI.</p></article>
+        <article><span class="agent-icon kilo" aria-hidden="true">◐</span><h3>Kilo Auto Free</h3><p>Thêm một góc nhìn cho tác vụ công khai hoặc dữ liệu mẫu.</p></article>
+        <article><span class="agent-icon gemini" aria-hidden="true">✦</span><h3>Gemini</h3><p>Đánh giá phương án độc lập qua Google Antigravity CLI.</p></article>
+      </div>
+    </section>
+
+    <section class="shell section lab" id="lab" aria-labelledby="lab-title">
+      <div class="section-head"><div><p class="eyebrow">JAVASCRIPT CỤC BỘ</p><h2 id="lab-title">Phòng thử nghiệm</h2><p>Ba tình huống mô phỏng chạy trong trình duyệt bằng dữ liệu mẫu.</p></div></div>
+      <div class="lab-grid">
+        <div class="controls">
+          <label for="mode">Chế độ tác vụ</label>
+          <select id="mode"><option>CONSULT</option><option>RESEARCH</option><option>AUDIT</option><option selected>COUNCIL</option><option>FAST</option></select>
+          <button type="button" data-test="route">Điều phối agent <span aria-hidden="true">→</span></button>
+          <button type="button" data-test="validate">Kiểm tra nhật ký JSONL <span aria-hidden="true">→</span></button>
+          <button type="button" data-test="failure">Mô phỏng một agent lỗi <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="terminal">
+          <div class="terminal-bar"><span><i></i><i></i><i></i></span><span>KẾT QUẢ KIỂM THỬ</span><button id="clear" type="button">Xóa</button></div>
+          <pre id="output" role="status" aria-live="polite" tabindex="0">Chọn một tác vụ để xem kết quả tại đây.</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="shell"><span>Multi-AI Workstation</span><a href="https://github.com/hvtien1983/Multi-AI-Workstation">Mã nguồn trên GitHub ↗</a></footer>
+</body>
+</html>

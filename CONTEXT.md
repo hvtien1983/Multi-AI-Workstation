@@ -2,23 +2,29 @@
 
 ## Mục tiêu
 
-Dùng Codex trên Windows để điều phối nhiều AI độc lập cho các tác vụ nghiên cứu, lập phương án và rà soát. Chủ dự án có thể giao việc qua Codex Desktop hoặc Android. Ưu tiên các gói đang có và giữ chi phí phát sinh ở 0 đồng.
+Dùng **Google Antigravity** làm **Điều phối viên chính (Main Coordinator)** trên Windows để điều phối nhiều AI theo đúng chuyên môn cho nghiên cứu, lập phương án, triển khai và nghiệm thu, đồng thời bảo toàn hạn mức Codex cho các tác vụ code phức tạp và giữ chi phí phát sinh ở 0 đồng.
 
 ## Vai trò
 
 | Vai trò | Trách nhiệm |
 | --- | --- |
-| Chủ dự án | Đặt mục tiêu, ưu tiên và quyết định các thay đổi về phạm vi hoặc chi phí. |
-| Phòng nghiên cứu Instant | Làm rõ yêu cầu, so sánh lựa chọn, nêu bằng chứng và câu hỏi cần kiểm chứng. |
-| Codex Desktop | Kiểm tra nguồn, điều phối các agent, tổng hợp ý kiến, triển khai và kiểm thử trên PC khi được giao. |
-| Copilot, Kilo, Gemini | Cung cấp ý kiến độc lập theo tác vụ. Codex đối chiếu kết quả trước khi áp dụng. |
+| Chủ dự án (Project Owner) | Đặt mục tiêu, ưu tiên, duyệt phạm vi/chi phí và nghiệm thu cuối cùng. |
+| ChatGPT (nhóm nghiệp vụ / nghiên cứu) | Nghiên cứu nghiệp vụ, định hướng, phản biện đầu bài. Tài liệu nghiệp vụ gốc và báo cáo nghiệm thu chính thức có thể đi qua Google Drive Handoff; spec kỹ thuật và bàn giao task cho agent chuẩn hóa bằng Markdown trong Git. |
+| Google Antigravity (Điều phối viên chính) | Phân luồng **Fast-track** / **Full-flow**, đọc repo trước để khoanh vùng file & viết `task_brief` gọn, quản lý trạng thái/worktree, điều phối kênh tham vấn và kênh thực thi, chạy **Verify Gate** và tổng hợp trình Owner. |
+| Subagent nội bộ / Kilo Auto Free | Đọc hiểu nhẹ, nghiên cứu nhanh, boilerplate/code thông thường. **Kilo Auto Free** chỉ nhận dữ liệu `PUBLIC` hoặc `SYNTHETIC`. |
+| Codex CLI (Executor code phức tạp) | Chỉ chạy qua kênh thực thi nội bộ (`Invoke-WorkstationExecutor.ps1`) cho logic lõi, refactor lớn, migration khó sau khi Antigravity đã khoanh vùng ngữ cảnh hẹp nhất. |
+| Nhóm tham vấn (`Copilot`, `Kilo`, `Gemini` / Council) | Cung cấp ý kiến độc lập trên dữ liệu `PUBLIC`/`SYNTHETIC` qua `WorkstationDataPolicy.ps1` và `WorkstationProviderPreflight.ps1`. Antigravity đối chiếu trước khi áp dụng. |
 
 ## Cách làm việc
 
-- FAST dùng Codex trực tiếp. CONSULT so sánh phương án. RESEARCH tổng hợp tài liệu được cung cấp. AUDIT rà soát dựa trên bằng chứng. COUNCIL lấy ý kiến độc lập từ nhiều agent.
-- Chỉ chia sẻ thông tin cần thiết với các nhà cung cấp. Kilo Auto Free dùng dữ liệu công khai hoặc dữ liệu mẫu. Giữ nội dung riêng trong project tương ứng. Khi cần tham vấn, mô tả tình huống giả lập và kiểm chứng trên nguồn thật ở máy.
+- **Hai luồng điều phối:**
+  - **Fast-track** (sửa lỗi nhỏ, task rõ phạm vi): Antigravity phân tích → tự xử lý hoặc giao subagent nội bộ (`flash` / `flash_lite`) → Verify Gate → báo Owner.
+  - **Full-flow** (feature mới, đổi kiến trúc, bài toán phức tạp): Antigravity khảo sát repo, khoanh vùng file & viết `task_brief` gọn → tham vấn Council (nếu cần, trên bài toán giả lập/công khai) → giao thực thi đúng chuyên môn (Codex CLI cho code phức tạp) → Verify Gate → báo Owner.
+- **Tách bạch 2 kênh thực thi:**
+  - *Kênh tham vấn công khai/giả lập* (`Invoke-WorkstationAgent.ps1`, `Invoke-WorkstationCouncil.ps1`): `CONSULT`, `RESEARCH`, `AUDIT`, `COUNCIL` — chỉ gửi `PUBLIC` hoặc `SYNTHETIC`, có preflight 0 USD, `OutputConstraints`, nhật ký JSONL metadata-only.
+  - *Kênh thực thi code nội bộ* (`Invoke-WorkstationExecutor.ps1`): chạy `codex exec` cục bộ trong thư mục/worktree đích (`-TargetDirectory`, `-Worktree`, `-Sandbox`), không đẩy mã nguồn dự án sang API công khai/miễn phí bên thứ ba.
 - Đọc `README.md` để biết cách chạy và `AGENTS.md` để biết quy tắc điều phối. Dùng [SUMMARY.md](SUMMARY.md) để xác định vấn đề đã kiểm chứng, giới hạn và bước tiếp theo.
-- Khi bàn giao đề xuất cho Codex, nêu đầu ra cần có, phạm vi và tiêu chí đạt. Dùng commit hoặc kết quả kiểm thử làm mốc khi cập nhật trạng thái.
+- Dự án đích đang tạm dừng chờ mô hình điều phối mới: `d:\HVTIEN\DEV\VibeCoding\Projects\BusinessHub` (`.NET 10`, Blazor, LocalDB; đang tạm dừng sau khi hoàn tất nhánh Không duyệt của Phiếu đề xuất tại `.sandbox/p01-businesshub`, chưa commit/push).
 
 ## Phạm vi baseline
 
@@ -35,3 +41,9 @@ Mã nguồn chia sẻ tại [repo Multi-AI-Workstation](https://github.com/hvtie
 ## Trạng thái HARDENING-003
 
 Project Owner đã nghiệm thu cục bộ preflight bắt buộc và ngân sách chi thêm 0 USD. COST-02 là LOCAL PASS. Kiểm tra provider thật và xác minh billing tự động là NOT TESTED. Council ghi quyết định chi phí trong JSONL metadata-only. Bridge trực tiếp chưa có nhật ký bền vững đầy đủ.
+
+## Hướng nghiên cứu dài hạn
+
+Ưu tiên nghiên cứu Local AI, tuyến model miễn phí và phân công theo chuyên môn để giảm hạn mức Codex tiêu hao trên mỗi tác vụ đạt nghiệm thu. Vai trò Agent mô tả công việc, quyền và tiêu chí đầu ra. Provider và model là lựa chọn thực thi phải qua chính sách dữ liệu và preflight. Codex giữ vai trò điều phối, kiểm chứng và nghiệm thu.
+
+Định hướng của Owner là không tiếp tục gia hạn GitHub Copilot Pro. Khả năng duy trì CLI với Copilot Free cần xác minh sau khi chuyển gói. Theo dõi mức ưu tiên, bằng chứng và tiêu chí kiểm chứng trong [Research Backlog](RESEARCH-BACKLOG.md).
