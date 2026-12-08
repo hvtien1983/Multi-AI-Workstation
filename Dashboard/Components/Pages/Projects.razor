@@ -1,0 +1,52 @@
+@page "/projects"
+@rendermode InteractiveServer
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="page-container">
+    <header class="page-header">
+        <div class="header-main">
+            <span class="eyebrow">PROJECTS</span>
+            <h1>Projects & Tasks</h1>
+            <p class="caption">Create, select, and manage projects and their task lists</p>
+        </div>
+        <div class="header-actions">
+            <span class="badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+                @(ThemeService.IsDark ? "Dark" : "Light")
+            </span>
+        </div>
+    </header>
+
+    <section class="notice-banner" role="status" aria-live="polite">
+        <div class="notice-content">
+            <svg class="notice-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+            <div class="notice-text">
+                <strong>P0 Placeholder:</strong> Projects & Tasks page. ProjectSwitcher, WorkspaceSelector, TeamSelector, DataTable, TaskTimeline not yet implemented.
+            </div>
+        </div>
+    </section>
+
+    <div class="placeholder-state">
+        <div class="placeholder-icon">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+        </div>
+        <h2>Projects & Tasks — Not Implemented</h2>
+        <p class="caption">This page will contain:</p>
+        <ul class="placeholder-list">
+            <li>Project list with DataTable (filter, sort, pagination)</li>
+            <li>Project detail tabs: Overview / Chat / Tasks / Context / Source / Build & Test / Preview</li>
+            <li>TaskTimeline with execution/validation/acceptance states</li>
+            <li>VerifyGateCard for build/test evidence</li>
+            <li>Empty/loading/error/stale states per DESIGN-QA</li>
+        </ul>
+        <div class="placeholder-meta">
+            <span class="badge" style="background: var(--color-status-info); color: var(--color-action-primary-text);">P0 Priority</span>
+            <span class="badge" style="background: var(--color-status-warning); color: var(--color-surface-canvas);">Synthetic Only</span>
+        </div>
+    </div>
+</div>
+
+@code { }

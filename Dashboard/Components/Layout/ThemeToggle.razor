@@ -1,0 +1,23 @@
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="theme-toggle" role="group" aria-label="Theme selection">
+    <label class="sr-only" for="theme-toggle">Select theme</label>
+    <select id="theme-toggle" class="input input-sm" value="@ThemeService.Mode" @onchange="OnThemeChanged">
+        <option value="@Workstation.Dashboard.Services.ThemeMode.Light">Light</option>
+        <option value="@Workstation.Dashboard.Services.ThemeMode.Dark">Dark</option>
+        <option value="@Workstation.Dashboard.Services.ThemeMode.System">System</option>
+    </select>
+    <span class="badge badge-sm" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+        @(ThemeService.IsDark ? "Dark" : "Light")
+    </span>
+</div>
+
+@code {
+    private async Task OnThemeChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<Workstation.Dashboard.Services.ThemeMode>(e.Value?.ToString(), out var mode))
+        {
+            await ThemeService.SetThemeAsync(mode);
+        }
+    }
+}

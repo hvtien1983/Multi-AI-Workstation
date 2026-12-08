@@ -1,0 +1,183 @@
+@page "/design-system-test"
+@rendermode InteractiveServer
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="design-test-container">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <header class="test-header">
+        <div class="header-content">
+            <h1>Design System Verification</h1>
+            <p class="caption">Workstation Dashboard v0.3 — Dark Professional Control Center</p>
+        </div>
+        <div class="theme-status" role="status" aria-label="Current theme">
+            <span class="badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+                Current: @(ThemeService.IsDark ? "Dark" : "Light") (@ThemeService.Mode)
+            </span>
+        </div>
+    </header>
+
+    <main id="main-content" class="test-main">
+        <section class="card" aria-labelledby="colors-heading">
+            <h2 id="colors-heading" class="eyebrow">Color Tokens</h2>
+            <div class="color-grid">
+                @foreach (var token in ColorTokens)
+                {
+                    <div class="color-swatch">
+                        <div class="swatch-preview" style="background-color: @token.Value; border-color: var(--color-border-subtle);"></div>
+                        <div class="swatch-info">
+                            <code class="caption">@token.Name</code>
+                            <span class="caption">@token.ResolvedValue</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="typography-heading">
+            <h2 id="typography-heading" class="eyebrow">Typography</h2>
+            <div class="type-samples">
+                <div>
+                    <h1>Heading 1 (30px / 25px mobile)</h1>
+                    <h2>Heading 2 (17px)</h2>
+                    <h3>Heading 3 (15px)</h3>
+                    <p class="eyebrow">Eyebrow (11px uppercase)</p>
+                    <p>Body text at 14px with 1.6 line height. This is a paragraph demonstrating the standard body copy style.</p>
+                    <p class="caption">Caption text (12px)</p>
+                    <p><code>Inline code (12px mono)</code></p>
+                    <p class="kpi">KPI Value (29px / 23px mobile)</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="buttons-heading">
+            <h2 id="buttons-heading" class="eyebrow">Buttons</h2>
+            <div class="component-row">
+                <button class="btn btn-primary" type="button">Primary</button>
+                <button class="btn btn-secondary" type="button">Secondary</button>
+                <button class="btn btn-ghost" type="button">Ghost</button>
+                <button class="btn btn-destructive" type="button">Destructive</button>
+                <button class="btn btn-primary" type="button" disabled>Disabled Primary</button>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="inputs-heading">
+            <h2 id="inputs-heading" class="eyebrow">Form Inputs</h2>
+            <div class="form-group" style="max-width: 320px;">
+                <label for="test-input" class="label">Text Input</label>
+                <input id="test-input" type="text" class="input" placeholder="Enter text..." />
+            </div>
+            <div class="form-group" style="max-width: 320px; margin-top: var(--spacing-7);">
+                <label for="test-disabled" class="label">Disabled Input</label>
+                <input id="test-disabled" type="text" class="input" placeholder="Disabled" disabled />
+            </div>
+            <div class="form-group" style="max-width: 320px; margin-top: var(--spacing-7);">
+                <label for="test-select" class="label">Select</label>
+                <select id="test-select" class="input">
+                    <option value="">Select an option</option>
+                    <option value="1">Option One</option>
+                    <option value="2">Option Two</option>
+                    <option value="3">Option Three</option>
+                </select>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="badges-heading">
+            <h2 id="badges-heading" class="eyebrow">Badges & Status</h2>
+            <div class="component-row" style="flex-wrap: wrap; gap: var(--spacing-5);">
+                <span class="badge" style="background: var(--color-status-success); color: var(--color-surface-canvas);">Success</span>
+                <span class="badge" style="background: var(--color-status-warning); color: var(--color-surface-canvas);">Warning</span>
+                <span class="badge" style="background: var(--color-status-danger); color: var(--color-surface-canvas);">Danger</span>
+                <span class="badge" style="background: var(--color-status-info); color: var(--color-surface-canvas);">Info</span>
+                <span class="badge" style="background: var(--color-status-neutral); color: var(--color-surface-canvas);">Neutral</span>
+                <span class="badge" style="background: var(--color-action-accent); color: var(--color-action-primary-text);">Accent</span>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="cards-heading">
+            <h2 id="cards-heading" class="eyebrow">Card Component</h2>
+            <div class="card" style="max-width: 400px;">
+                <h3>Card Title</h3>
+                <p>This is a card with the standard padding, border, and radius tokens applied. It uses the panel surface color.</p>
+                <div class="component-row" style="margin-top: var(--spacing-7);">
+                    <button class="btn btn-primary" type="button">Action</button>
+                    <button class="btn btn-ghost" type="button">Cancel</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="icons-heading">
+            <h2 id="icons-heading" class="eyebrow">Lucide Icons</h2>
+            <div class="icon-grid">
+                @foreach (var icon in TestIcons)
+                {
+                    <div class="icon-item">
+                        <div class="icon-preview" style="width: var(--icon-lg); height: var(--icon-lg); color: var(--color-text-primary);">
+                            @((MarkupString)icon.Icon)
+                        </div>
+                        <span class="caption">@icon.Name</span>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="focus-heading">
+            <h2 id="focus-heading" class="eyebrow">Focus States</h2>
+            <p class="caption">Tab through the elements below to verify focus outlines (2px accent, 2px offset)</p>
+            <div class="component-row">
+                <button class="btn btn-primary" type="button">Focusable Button</button>
+                <a href="#" class="btn btn-secondary">Focusable Link</a>
+                <input type="text" class="input" placeholder="Focusable Input" style="max-width: 200px;" />
+                <select class="input" style="max-width: 200px;">
+                    <option>Focusable Select</option>
+                </select>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="responsive-heading">
+            <h2 id="responsive-heading" class="eyebrow">Responsive Breakpoints</h2>
+            <div class="breakpoint-indicators">
+                <div class="bp-indicator mobile-only">Mobile (≤650px)</div>
+                <div class="bp-indicator tablet-only">Tablet (651–1000px)</div>
+                <div class="bp-indicator desktop-only">Desktop (≥1001px)</div>
+            </div>
+            <p class="caption">Resize the viewport to see breakpoint indicators change.</p>
+        </section>
+    </main>
+</div>
+
+@code {
+    private record ColorToken(string Name, string Value, string ResolvedValue);
+    private record TestIcon(string Name, string Icon);
+
+    private List<ColorToken> ColorTokens = new()
+    {
+        new("--color-surface-canvas", "var(--color-surface-canvas)", "Dark: #0D111B / Light: #F5F7FA"),
+        new("--color-surface-panel", "var(--color-surface-panel)", "Dark: #151C2A / Light: #FFFFFF"),
+        new("--color-surface-sidebar", "var(--color-surface-sidebar)", "Dark: #101623 / Light: #FFFFFF"),
+        new("--color-surface-input", "var(--color-surface-input)", "Dark: #0F1521 / Light: #FFFFFF"),
+        new("--color-text-primary", "var(--color-text-primary)", "Dark: #E9EEF8 / Light: #172033"),
+        new("--color-text-secondary", "var(--color-text-secondary)", "Dark: #94A3B8 / Light: #475569"),
+        new("--color-border-subtle", "var(--color-border-subtle)", "Dark: #293348 / Light: #DCE3EC"),
+        new("--color-action-accent", "var(--color-action-accent)", "Dark: #6EA8FE / Light: #1D4ED8"),
+        new("--color-action-primary-fill", "var(--color-action-primary-fill)", "Dark: #3268DB / Light: #1D4ED8"),
+        new("--color-action-secondary-fill", "var(--color-action-secondary-fill)", "Dark: #1E293B / Light: #E2E8F0"),
+        new("--color-status-success", "var(--color-status-success)", "Dark: #51D7A0 / Light: #166534"),
+        new("--color-status-warning", "var(--color-status-warning)", "Dark: #F2C66C / Light: #92400E"),
+        new("--color-status-danger", "var(--color-status-danger)", "Dark: #FB8B91 / Light: #B91C1C"),
+        new("--color-status-info", "var(--color-status-info)", "Dark: #6EA8FE / Light: #1D4ED8"),
+    };
+
+    private List<TestIcon> TestIcons = new()
+    {
+        new("Home", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><polyline points=\"9 22 9 12 15 12 15 22\"/></svg>"),
+        new("Settings", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z\"/></svg>"),
+        new("User", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/></svg>"),
+        new("MessageSquare", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/></svg>"),
+        new("Bot", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2\"/><path d=\"M20 14h2\"/><path d=\"M15 13v2\"/><path d=\"M9 13v2\"/></svg>"),
+        new("CheckCircle", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 11.08V12a10 10 0 1 1-5.93-9.14\"/><polyline points=\"22 4 12 14.01 9 11.01\"/></svg>"),
+        new("AlertTriangle", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"/><line x1=\"12\" x2=\"12\" y1=\"9\" y2=\"13\"/><line x1=\"12\" x2=\"12.01\" y1=\"17\" y2=\"17\"/></svg>"),
+        new("ChevronRight", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"9 18 15 12 9 6\"/></svg>"),
+        new("Menu", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"/><line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"/><line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"/></svg>"),
+    };
+}

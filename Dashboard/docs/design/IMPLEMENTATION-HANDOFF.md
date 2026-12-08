@@ -1,0 +1,6 @@
+# DASHBOARD-UI-001 — handoff cập nhật cho v0.3 (chỉ khi Owner giao)
+- Tạo worktree riêng `feature/dashboard-ui-foundation` từ baseline đã xác minh; không switch checkout Codex đang sử dụng. Tạo Dashboard/ trong root worktree, giải nén pack v0.3 (không trộn v0.2), verify manifest, chỉ merge AGENTS theo scope.
+- Kiểm .NET 10, Blueprint NuGet/API/compatibility/license/dependency và render mode. Interactive Server là đề xuất thử, chưa chốt production. Kilo Free chỉ PUBLIC/SYNTHETIC và không paid fallback; không gửi context riêng. Audit upstream skill trước khi nhập theo SKILL-IMPORT-BRIEF.md.
+- Đọc READ-FIRST + Skill + DESIGN/DECISIONS/Tokens + CHAT/PAGE/COMPONENT/QA. Đối chiếu ảnh dark và light Chat. Không phục hồi dữ liệu/logic prototype HTML. Chỉ build AppShell + Chat P0 synthetic trước, rồi Owner review; không cần làm cả 8 trang cùng lúc. Mock Services và interfaces chỉ logical cho tới khi thống nhất Core contract.
+- Test UI-01..12 + cases FX/CH-FX phù hợp, desktop/tablet/mobile, Dark/Light/System, keyboard/IME; chụp ảnh thực tế, ghi PASS/FAIL/NOT TESTED và diff. Không sửa Core hoặc gọi AI Provider thật; không tuyên bố live nếu chưa tích hợp.
+- Bản checklist 08/12/2026 đã lưu trước đây vẫn dùng cho các thao tác Git và SDK; thay tham chiếu v0.2 bằng v0.3. Không cần chạy lệnh từ tài liệu khi Owner chưa giao.

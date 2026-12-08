@@ -1,0 +1,51 @@
+@page "/ai-resources"
+@rendermode InteractiveServer
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="page-container">
+    <header class="page-header">
+        <div class="header-main">
+            <span class="eyebrow">AI RESOURCES</span>
+            <h1>AI Resources</h1>
+            <p class="caption">Configure providers, accounts, models, and agents</p>
+        </div>
+        <div class="header-actions">
+            <span class="badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+                @(ThemeService.IsDark ? "Dark" : "Light")
+            </span>
+        </div>
+    </header>
+
+    <section class="notice-banner" role="status" aria-live="polite">
+        <div class="notice-content">
+            <svg class="notice-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+            <div class="notice-text">
+                <strong>P0 Placeholder:</strong> AI Resources page. ProviderRow, AgentCard, ModelPicker, AccountRefPicker not yet implemented. No credentials displayed.
+            </div>
+        </div>
+    </section>
+
+    <div class="placeholder-state">
+        <div class="placeholder-icon">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/>
+            </svg>
+        </div>
+        <h2>AI Resources — Not Implemented</h2>
+        <p class="caption">This page will contain:</p>
+        <ul class="placeholder-list">
+            <li>Provider/Account/Model/Agent as distinct entities</li>
+            <li>Enable/disable per capability, no credential exposure</li>
+            <li>Unknown/unsupported/unverified/disabled states</li>
+            <li>No default provider test calls</li>
+        </ul>
+        <div class="placeholder-meta">
+            <span class="badge" style="background: var(--color-status-info); color: var(--color-action-primary-text);">P0 Priority</span>
+            <span class="badge" style="background: var(--color-status-warning); color: var(--color-surface-canvas);">Synthetic Only</span>
+        </div>
+    </div>
+</div>
+
+@code { }

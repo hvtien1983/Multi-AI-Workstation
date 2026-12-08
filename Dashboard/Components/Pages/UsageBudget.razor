@@ -1,0 +1,52 @@
+@page "/usage-budget"
+@rendermode InteractiveServer
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="page-container">
+    <header class="page-header">
+        <div class="header-main">
+            <span class="eyebrow">USAGE & BUDGET</span>
+            <h1>Usage & Budget</h1>
+            <p class="caption">Monitor quota buckets, enter evidence, review alerts</p>
+        </div>
+        <div class="header-actions">
+            <span class="badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+                @(ThemeService.IsDark ? "Dark" : "Light")
+            </span>
+        </div>
+    </header>
+
+    <section class="notice-banner" role="status" aria-live="polite">
+        <div class="notice-content">
+            <svg class="notice-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+            <div class="notice-text">
+                <strong>P0 Placeholder:</strong> Usage & Budget page. QuotaBucket, QuotaFreshness, PreflightDecision, AlertBanner not yet implemented. Manual evidence only.
+            </div>
+        </div>
+    </section>
+
+    <div class="placeholder-state">
+        <div class="placeholder-icon">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+        </div>
+        <h2>Usage & Budget — Not Implemented</h2>
+        <p class="caption">This page will contain:</p>
+        <ul class="placeholder-list">
+            <li>AccountRefPicker for multi-account quota view</li>
+            <li>QuotaBucket cards: unit, remaining, reset, source, observed/expires</li>
+            <li>Stale/unknown/unknown states — no fake 0 or progress bars</li>
+            <li>PreflightDecision: ALLOW/ASK/SKIP with evidence expiry</li>
+            <li>No credit purchase or auto-renewal UI</li>
+        </ul>
+        <div class="placeholder-meta">
+            <span class="badge" style="background: var(--color-status-info); color: var(--color-action-primary-text);">P0 Priority</span>
+            <span class="badge" style="background: var(--color-status-warning); color: var(--color-surface-canvas);">Synthetic Only</span>
+        </div>
+    </div>
+</div>
+
+@code { }

@@ -1,0 +1,148 @@
+{
+  "schema": "design-fixture-v0.3",
+  "synthetic": true,
+  "notRuntimeContract": true,
+  "extraSpendAllowedUsd": 0,
+  "accounts": [
+    {
+      "accountRef": "acct-codex-demo",
+      "provider": "OpenAI",
+      "quotaBuckets": [
+        {
+          "window": "5h",
+          "unit": "percent",
+          "remaining": 77,
+          "source": "synthetic",
+          "freshness": "stale",
+          "observedAt": "2026-12-07T13:38:00+07:00",
+          "resetAt": "2026-12-07T17:14:00+07:00"
+        },
+        {
+          "window": "weekly",
+          "unit": "percent",
+          "remaining": 17,
+          "source": "synthetic",
+          "freshness": "stale",
+          "observedAt": "2026-12-07T13:38:00+07:00",
+          "resetAt": "2026-12-10T14:38:00+07:00"
+        }
+      ]
+    },
+    {
+      "accountRef": "acct-copilot-demo",
+      "quotaBuckets": [
+        {
+          "remaining": null,
+          "freshness": "unknown"
+        }
+      ]
+    },
+    {
+      "accountRef": "acct-kilo-demo",
+      "quotaBuckets": [
+        {
+          "remaining": null,
+          "freshness": "unknown"
+        }
+      ]
+    },
+    {
+      "accountRef": "acct-antigravity-demo",
+      "quotaBuckets": [
+        {
+          "remaining": null,
+          "freshness": "unknown"
+        }
+      ]
+    }
+  ],
+  "teams": [
+    {
+      "teamRef": "team-a",
+      "name": "Bánh Bèo",
+      "version": 1,
+      "assignments": [
+        {
+          "role": "Coordinator",
+          "agent": "Antigravity",
+          "accountRef": "acct-antigravity-demo"
+        },
+        {
+          "role": "Executor",
+          "agent": "Codex",
+          "accountRef": "acct-codex-demo"
+        },
+        {
+          "role": "Reviewer",
+          "agent": "Copilot",
+          "accountRef": "acct-copilot-demo"
+        }
+      ]
+    },
+    {
+      "teamRef": "team-b",
+      "name": "Thần Sấm",
+      "version": 2,
+      "assignments": [
+        {
+          "role": "Coordinator",
+          "agent": "Antigravity",
+          "accountRef": "acct-antigravity-demo"
+        },
+        {
+          "role": "Executor",
+          "agent": "Codex",
+          "accountRef": "acct-codex-demo"
+        },
+        {
+          "role": "Reviewer",
+          "agent": "Kilo",
+          "accountRef": "acct-kilo-demo"
+        },
+        {
+          "role": "ReviewerFallback",
+          "agent": "Copilot",
+          "accountRef": "acct-copilot-demo"
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "projectRef": "project-a",
+      "workspaceRef": "workspace-a-demo",
+      "teamRef": "team-a",
+      "teamVersion": 1
+    },
+    {
+      "projectRef": "project-b",
+      "workspaceRef": "workspace-b-demo",
+      "teamRef": "team-b",
+      "teamVersion": 2
+    }
+  ],
+  "tasks": [
+    {
+      "taskId": "task-demo-001",
+      "projectRef": "project-a",
+      "workspaceRef": "workspace-a-demo",
+      "teamRef": "team-a",
+      "teamVersion": 1,
+      "title": "Kiểm tra đăng nhập",
+      "execution": "Running",
+      "validation": "NOT TESTED",
+      "acceptance": "Pending",
+      "cancelCapability": "unknown"
+    },
+    {
+      "taskId": "task-demo-002",
+      "projectRef": "project-b",
+      "workspaceRef": "workspace-b-demo",
+      "teamRef": "team-b",
+      "teamVersion": 1,
+      "execution": "Completed",
+      "validation": "FAIL",
+      "acceptance": "Pending"
+    }
+  ]
+}

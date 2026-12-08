@@ -1,0 +1,52 @@
+@page "/settings"
+@rendermode InteractiveServer
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="page-container">
+    <header class="page-header">
+        <div class="header-main">
+            <span class="eyebrow">SETTINGS</span>
+            <h1>Settings</h1>
+            <p class="caption">Appearance, routing defaults, budget, security, capabilities</p>
+        </div>
+        <div class="header-actions">
+            <span class="badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+                @(ThemeService.IsDark ? "Dark" : "Light")
+            </span>
+        </div>
+    </header>
+
+    <section class="notice-banner" role="status" aria-live="polite">
+        <div class="notice-content">
+            <svg class="notice-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+            <div class="notice-text">
+                <strong>P1 Placeholder:</strong> Settings page. Tabs, Select, Switch, ConfirmDialog, AlertBanner not yet implemented. Policy changes require server-side support.
+            </div>
+        </div>
+    </section>
+
+    <div class="placeholder-state">
+        <div class="placeholder-icon">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+            </svg>
+        </div>
+        <h2>Settings — Not Implemented</h2>
+        <p class="caption">This page will contain:</p>
+        <ul class="placeholder-list">
+            <li>Appearance: Theme (Light/Dark/System), density</li>
+            <li>Default routing advice (advisory only, not executable)</li>
+            <li>Budget/security/capability policies</li>
+            <li>ConfirmDialog for destructive changes</li>
+            <li>Read-only/unsupported/permission-denied states</li>
+        </ul>
+        <div class="placeholder-meta">
+            <span class="badge" style="background: var(--color-status-info); color: var(--color-action-primary-text);">P1 Priority</span>
+            <span class="badge" style="background: var(--color-status-warning); color: var(--color-surface-canvas);">Synthetic Only</span>
+        </div>
+    </div>
+</div>
+
+@code { }

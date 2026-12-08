@@ -1,0 +1,325 @@
+﻿@inherits LayoutComponentBase
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+@implements IAsyncDisposable
+
+<div class="page @sidebarCssClass">
+    <!-- Backdrop for Mobile/Tablet -->
+    @if (showBackdrop)
+    {
+        <div class="sidebar-backdrop"
+             @onclick="CloseSidebar"
+             @onkeydown="OnBackdropKeyDown"
+             tabindex="-1"
+             aria-hidden="true"></div>
+    }
+
+    <!-- Sidebar -->
+    <aside class="sidebar @sidebarStateClass" id="sidebar" role="navigation" aria-label="Main navigation">
+        <div class="sidebar-header">
+            <div class="brand-header">
+                <a href="overview" class="brand" aria-label="Workstation Dashboard Home">
+                    <span class="brand-icon" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    </span>
+                    <span class="brand-text @brandTextClass">Workstation</span>
+                </a>
+                @if (IsMobileOrTablet && sidebarOpen)
+                {
+                    <button class="sidebar-close-btn"
+                            @onclick="CloseSidebar"
+                            aria-label="Close navigation"
+                            aria-expanded="true"
+                            aria-controls="sidebar"
+                            title="Close navigation (Esc)">
+                        <svg class="lucide-x" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" x2="6" y1="6" y2="18" />
+                            <line x1="6" x2="18" y1="6" y2="18" />
+                        </svg>
+                    </button>
+                }
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Main navigation">
+            <NavMenu @ref="navMenuRef" SidebarCollapsed="@sidebarCollapsed" OnNavItemClick="@OnNavItemClick" />
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="theme-toggle-wrapper">
+                <ThemeToggle />
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="top-row" role="banner">
+            <div class="top-row-left">
+                @if (IsMobileOrTablet && !sidebarOpen)
+                {
+                    <button class="sidebar-toggle-btn"
+                            @onclick="ToggleSidebar"
+                            aria-label="Open navigation"
+                            aria-expanded="false"
+                            aria-controls="sidebar"
+                            title="Open navigation">
+                        <svg class="lucide-menu" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="4" x2="20" y1="12" y2="12" />
+                            <line x1="4" x2="20" y1="6" y2="6" />
+                            <line x1="4" x2="20" y1="18" y2="18" />
+                        </svg>
+                    </button>
+                }
+                @if (IsDesktop && !sidebarCollapsed)
+                {
+                    <div class="brand-header-inline">
+                        <a href="overview" class="brand" aria-label="Workstation Dashboard Home">
+                            <span class="brand-icon" aria-hidden="true">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                            </span>
+                            <span class="brand-text">Workstation</span>
+                        </a>
+                    </div>
+                }
+            </div>
+            <div class="top-row-right">
+                <ThemeToggle />
+                @if (IsDesktop)
+                {
+                    <button class="sidebar-collapse-btn"
+                            @onclick="ToggleSidebarCollapsed"
+                            aria-label="@(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")"
+                            aria-expanded="@(!sidebarCollapsed)"
+                            aria-controls="sidebar"
+                            title="@(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            @if (sidebarCollapsed)
+                            {
+                                <line x1="9" x2="15" y1="12" y2="12" />
+                                <line x1="15" x2="9" y1="6" y2="6" />
+                                <line x1="15" x2="9" y1="18" y2="18" />
+                            }
+                            else
+                            {
+                                <line x1="15" x2="9" y1="12" y2="12" />
+                                <line x1="9" x2="15" y1="6" y2="6" />
+                                <line x1="9" x2="15" y1="18" y2="18" />
+                            }
+                        </svg>
+                    </button>
+                }
+            </div>
+        </header>
+
+        <article class="content">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private bool sidebarOpen = false;
+    private bool sidebarCollapsed = false;
+    private bool isMobileOrTablet = true;
+    private NavMenu? navMenuRef;
+
+    private bool IsDesktop => !isMobileOrTablet;
+    private bool IsMobileOrTablet => isMobileOrTablet;
+
+    private string sidebarCssClass => sidebarOpen ? "sidebar-open" : "";
+    private string sidebarStateClass => sidebarOpen ? "open" : (sidebarCollapsed ? "collapsed" : "");
+    private string brandTextClass => sidebarCollapsed ? "hidden" : "";
+
+    private bool showBackdrop => IsMobileOrTablet && sidebarOpen;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            ThemeService.OnThemeChanged += StateHasChanged;
+            await ThemeService.InitializeAsync(JSRuntime);
+            
+            // Initialize sidebar state from localStorage and viewport
+            await InitializeSidebarStateAsync();
+        }
+        
+        // Update viewport-based state
+        await UpdateViewportStateAsync();
+    }
+
+    private async Task InitializeSidebarStateAsync()
+    {
+        try
+        {
+            var viewportInfo = await JSRuntime.InvokeAsync<ViewportInfo>("sidebarInterop.getViewportInfo");
+            isMobileOrTablet = viewportInfo.IsMobileOrTablet;
+            
+            // Load desktop collapsed preference
+            if (!isMobileOrTablet)
+            {
+                var stored = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", "workstation-sidebar-collapsed");
+                if (bool.TryParse(stored, out var collapsed))
+                {
+                    sidebarCollapsed = collapsed;
+                }
+            }
+        }
+        catch { }
+    }
+
+    private async Task UpdateViewportStateAsync()
+    {
+        try
+        {
+            var viewportInfo = await JSRuntime.InvokeAsync<ViewportInfo>("sidebarInterop.getViewportInfo");
+            var wasMobileOrTablet = isMobileOrTablet;
+            isMobileOrTablet = viewportInfo.IsMobileOrTablet;
+            
+            // Handle breakpoint transitions
+            if (wasMobileOrTablet != isMobileOrTablet)
+            {
+                if (!isMobileOrTablet)
+                {
+                    // Transitioning to desktop - close mobile drawer
+                    sidebarOpen = false;
+                }
+                else
+                {
+                    // Transitioning to mobile/tablet - ensure drawer closed
+                    sidebarOpen = false;
+                }
+                StateHasChanged();
+            }
+        }
+        catch { }
+    }
+
+    private void ToggleSidebar()
+    {
+        sidebarOpen = !sidebarOpen;
+        if (sidebarOpen)
+        {
+            LockBodyScroll();
+            FocusSidebarCloseButton();
+        }
+        else
+        {
+            UnlockBodyScroll();
+        }
+        StateHasChanged();
+    }
+
+    private void CloseSidebar()
+    {
+        if (sidebarOpen)
+        {
+            sidebarOpen = false;
+            UnlockBodyScroll();
+            StateHasChanged();
+        }
+    }
+
+    private void ToggleSidebarCollapsed()
+    {
+        sidebarCollapsed = !sidebarCollapsed;
+        try
+        {
+            JSRuntime.InvokeVoidAsync("localStorage.setItem", "workstation-sidebar-collapsed", sidebarCollapsed.ToString().ToLower());
+        }
+        catch { }
+        StateHasChanged();
+    }
+
+    private void OnNavItemClick()
+    {
+        // Close drawer/overlay on mobile/tablet when navigation item clicked
+        if (IsMobileOrTablet && sidebarOpen)
+        {
+            CloseSidebar();
+        }
+    }
+
+    private void LockBodyScroll()
+    {
+        try
+        {
+            JSRuntime.InvokeVoidAsync("sidebarInterop.lockBodyScroll");
+        }
+        catch { }
+    }
+
+    private void UnlockBodyScroll()
+    {
+        try
+        {
+            JSRuntime.InvokeVoidAsync("sidebarInterop.unlockBodyScroll");
+        }
+        catch { }
+    }
+
+    private async void FocusSidebarCloseButton()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("sidebarInterop.focusCloseButton");
+        }
+        catch { }
+    }
+
+    private Task OnBackdropKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CloseSidebar();
+        }
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Set up Escape key handler for sidebar
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("sidebarInterop.setupEscapeHandler", DotNetObjectReference.Create(this));
+        }
+        catch { }
+    }
+
+    [JSInvokable]
+    public void HandleEscapeKey()
+    {
+        if (sidebarOpen)
+        {
+            CloseSidebar();
+        }
+    }
+
+    public void Dispose()
+    {
+        ThemeService.OnThemeChanged -= StateHasChanged;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("sidebarInterop.cleanup");
+        }
+        catch { }
+    }
+
+    private class ViewportInfo
+    {
+        public bool IsMobileOrTablet { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+    }
+}

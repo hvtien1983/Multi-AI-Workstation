@@ -1,0 +1,177 @@
+{
+  "version": "0.3",
+  "scope": "design-only",
+  "base": "Workstation-Dashboard-Design-v0.2.zip",
+  "files": [
+    {
+      "path": ".agents/skills/workstation-dashboard-design/SKILL.md",
+      "bytes": 4679,
+      "sha256": "3f77d981c37d8cd4110b111a2c2b54010c5e9415b39ee86c30c5766c8fd4aca3"
+    },
+    {
+      "path": ".agents/skills/workstation-dashboard-design/references/blazor-components.md",
+      "bytes": 1320,
+      "sha256": "1c09df0defb885a4de3202922fb2cea019a225cc99f9f96eb9c45dd5c608e768"
+    },
+    {
+      "path": ".agents/skills/workstation-dashboard-design/references/chat-design.md",
+      "bytes": 798,
+      "sha256": "8e4612768fbb9c56d4985c8502a4624c72d2201f12d2f390de986cc123243827"
+    },
+    {
+      "path": ".agents/skills/workstation-dashboard-design/references/design-qa.md",
+      "bytes": 1529,
+      "sha256": "34d8e444399f303051db45751b57819f2505bc6ebedf8e53b17df55bf609c193"
+    },
+    {
+      "path": ".agents/skills/workstation-dashboard-design/references/source-catalog.md",
+      "bytes": 3370,
+      "sha256": "f06f2a827b45bcc7ec0ff8813193164118b9a02aa951fbb711c88762d1df36da"
+    },
+    {
+      "path": ".agents/skills/workstation-dashboard-design/references/ui-core-contract.md",
+      "bytes": 1774,
+      "sha256": "9c45516aab09262207e6a2cde2c45bf2c899b8c899db5af40f3e38fc069c0e7f"
+    },
+    {
+      "path": ".agents/skills/workstation-dashboard-design/references/visual-system.md",
+      "bytes": 1139,
+      "sha256": "52efa63bd0c48b37f7d6bd320692e3e1b0ca560cf0ff495ed431b9509dcd146f"
+    },
+    {
+      "path": "README-DESIGN.md",
+      "bytes": 1680,
+      "sha256": "6e45a13f68f25b8ce9f7e858c4fc3df3c8fa579acd9860b848923193338e2624"
+    },
+    {
+      "path": "docs/design/AGENTS-MERGE.md",
+      "bytes": 1591,
+      "sha256": "bf6808f0320b287f2edb490e038ce31ba6de04c8ff71a5816b87886c45f640c0"
+    },
+    {
+      "path": "docs/design/CHANGELOG.md",
+      "bytes": 921,
+      "sha256": "7d0d59ccbe57bcc738c493d55b7b1964106972ca6f659fd9c5d6921c061a908e"
+    },
+    {
+      "path": "docs/design/CHAT-SPEC.md",
+      "bytes": 7246,
+      "sha256": "9750c6c3996647d743929af83b9b85302c29b0dda0fa9b7357bf8fe451a40250"
+    },
+    {
+      "path": "docs/design/COMPONENT-SPEC.md",
+      "bytes": 8200,
+      "sha256": "a2ef93b9dbe7a256af83fd1bce6f0ebc68eba59af56e3fdb976325c097397407"
+    },
+    {
+      "path": "docs/design/DECISIONS.md",
+      "bytes": 3353,
+      "sha256": "240fe43ad185847b2f552a41b050de90bd7c737ca5303951fec6fec6245fd2cd"
+    },
+    {
+      "path": "docs/design/DESIGN-QA.md",
+      "bytes": 5922,
+      "sha256": "c77c54ea848f369a4b52a2958599055d9775deb064acceea3f38f6c02ce5bbd0"
+    },
+    {
+      "path": "docs/design/DESIGN-RESOURCES.md",
+      "bytes": 2375,
+      "sha256": "19e1130afe26a68947fea1b1eca212120a3cb126a7afcba865d283faefb1b29f"
+    },
+    {
+      "path": "docs/design/DESIGN.md",
+      "bytes": 7234,
+      "sha256": "a02cdf1b7756364fcde15e9601065c03dd4048f9c77069ed99601bbea8c964b3"
+    },
+    {
+      "path": "docs/design/IMPLEMENTATION-HANDOFF.md",
+      "bytes": 1495,
+      "sha256": "f7affded83ea315fc53c9c001543e83f280b3b434ebf757d9cf3b6848ef3e398"
+    },
+    {
+      "path": "docs/design/PAGE-SPEC.md",
+      "bytes": 6902,
+      "sha256": "e27f7294d917335ad1eea303ed47410f026c19428c83f56e39dbec1c78de390a"
+    },
+    {
+      "path": "docs/design/READ-FIRST.md",
+      "bytes": 2177,
+      "sha256": "f410f0e1507210e883a2b02156353c0e366ee3e4eee82961ebe37ac9913397a2"
+    },
+    {
+      "path": "docs/design/SKILL-IMPORT-BRIEF.md",
+      "bytes": 2379,
+      "sha256": "98b227862252f00608ee49ec6745c89f924b9e282a76717c71a8af645949147b"
+    },
+    {
+      "path": "docs/design/SOURCE-NOTES.md",
+      "bytes": 1559,
+      "sha256": "e8bcff395a720fc5767ea2e913b4e9910807ca408b3a6accaff8005477c3d79c"
+    },
+    {
+      "path": "docs/design/THIRD-PARTY-NOTICES.md",
+      "bytes": 952,
+      "sha256": "73638918a2db2a70ee1bba1ef1549c08c03e429a857e8167982cd26dfe566fff"
+    },
+    {
+      "path": "docs/design/UI-CORE-MAPPING.md",
+      "bytes": 5999,
+      "sha256": "4ea54e3c7e9ec85dc7fab5332fbd744f3d8b4dfb342a40563bed255d4ba992fb"
+    },
+    {
+      "path": "docs/design/assets/README.md",
+      "bytes": 448,
+      "sha256": "1a9a901d20dc62a7d3fc05ad0677fcef0c68b1db4f90fb800d132b10a0405570"
+    },
+    {
+      "path": "docs/design/design-tokens.json",
+      "bytes": 4849,
+      "sha256": "275e13d0df9ed5acbc014ccac728971e50e3f4649f36f7394cedf78fd69f7837"
+    },
+    {
+      "path": "docs/design/fixtures/README.md",
+      "bytes": 840,
+      "sha256": "8649e96c7dfbb6e9e44c708b10d6aa96029d59fa71d8317d390842608da4d734"
+    },
+    {
+      "path": "docs/design/fixtures/demo-chat.json",
+      "bytes": 1621,
+      "sha256": "396a8baa3be89467d687b416cd0bdcb3ea144a639878b7fcd3a74f1b88712ae0"
+    },
+    {
+      "path": "docs/design/fixtures/demo-workspace.json",
+      "bytes": 3365,
+      "sha256": "4fce929aa3fccdfbdca1347ea07cab565a757d6bdd84c7e991df1689a5ea4599"
+    },
+    {
+      "path": "docs/design/fixtures/scenarios.json",
+      "bytes": 2730,
+      "sha256": "8f0f8af178d021a6fe87b8d41349a25f018c62ee18e3c84616f86c4f826c110a"
+    },
+    {
+      "path": "docs/design/history/DASHBOARD-DESIGN-FOUNDATION-001.md",
+      "bytes": 18789,
+      "sha256": "109446a57f4ea79d4301e952db58d2d00a6c5d17eb2cc797e9eee7497c2c6032"
+    },
+    {
+      "path": "docs/design/wireframes/PROTO-001-desktop-light.png",
+      "bytes": 1654021,
+      "sha256": "ff33af909573835d2425642115a8e77867c0479414919a93c4a8e9773d33a000"
+    },
+    {
+      "path": "docs/design/wireframes/README.md",
+      "bytes": 1107,
+      "sha256": "b90a48b45fb66a803c44c7f0876989d327e24b7f88103c71e28bf855e5cf85e8"
+    },
+    {
+      "path": "docs/design/wireframes/REF-002-control-center-desktop-dark.png",
+      "bytes": 64096,
+      "sha256": "de1098d13477705fa82a54a447de16620f072b306857062aca527f3a4a40499d"
+    },
+    {
+      "path": "docs/design/wireframes/REF-003-control-center-mobile-dark.png",
+      "bytes": 40858,
+      "sha256": "2ca2386776c95ce128024925b70ee3e12c20a6b7234d9265c399d147d32f7a0b"
+    }
+  ]
+}

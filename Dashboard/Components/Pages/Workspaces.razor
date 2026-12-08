@@ -1,0 +1,52 @@
+@page "/workspaces"
+@rendermode InteractiveServer
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="page-container">
+    <header class="page-header">
+        <div class="header-main">
+            <span class="eyebrow">WORKSPACES</span>
+            <h1>Workspaces & Workers</h1>
+            <p class="caption">Inspect Git status, build/test evidence, and preview capability</p>
+        </div>
+        <div class="header-actions">
+            <span class="badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+                @(ThemeService.IsDark ? "Dark" : "Light")
+            </span>
+        </div>
+    </header>
+
+    <section class="notice-banner" role="status" aria-live="polite">
+        <div class="notice-content">
+            <svg class="notice-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+            <div class="notice-text">
+                <strong>P1 Placeholder:</strong> Workspaces page. WorkerStatus, SourceSummary, BuildTestSummary, PreviewPanel, JournalViewer not yet implemented.
+            </div>
+        </div>
+    </section>
+
+    <div class="placeholder-state">
+        <div class="placeholder-icon">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+        </div>
+        <h2>Workspaces & Workers — Not Implemented</h2>
+        <p class="caption">This page will contain:</p>
+        <ul class="placeholder-list">
+            <li>Worker registration/heartbeat status</li>
+            <li>Git status/diff, build/test evidence per run</li>
+            <li>PreviewPanel — only with capability and valid session</li>
+            <li>JournalViewer with IsComplete/HasTruncatedTail</li>
+            <li>No public URLs or port exposure by default</li>
+        </ul>
+        <div class="placeholder-meta">
+            <span class="badge" style="background: var(--color-status-info); color: var(--color-action-primary-text);">P1 Priority</span>
+            <span class="badge" style="background: var(--color-status-warning); color: var(--color-surface-canvas);">Synthetic Only</span>
+        </div>
+    </div>
+</div>
+
+@code { }

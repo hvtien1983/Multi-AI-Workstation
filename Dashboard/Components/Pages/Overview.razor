@@ -1,0 +1,138 @@
+@page "/"
+@page "/overview"
+@rendermode InteractiveServer
+@inject Workstation.Dashboard.Services.ThemeService ThemeService
+
+<div class="page-container">
+    <header class="page-header">
+        <div class="header-main">
+            <span class="eyebrow">WORKSTATION</span>
+            <h1>Overview</h1>
+            <p class="caption">System status and key metrics at a glance</p>
+        </div>
+        <div class="header-actions">
+            <span class="badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">
+                @(ThemeService.IsDark ? "Dark" : "Light")
+            </span>
+        </div>
+    </header>
+
+    <section class="notice-banner" role="status" aria-live="polite">
+        <div class="notice-content">
+            <svg class="notice-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+            </svg>
+            <div class="notice-text">
+                <strong>Prototype Notice:</strong> This is a synthetic dashboard using design system tokens. No live data or Core integration.
+            </div>
+        </div>
+    </section>
+
+    <div class="kpi-grid">
+        <article class="card metric-card">
+            <div class="metric-header">
+                <span class="metric-label">Active Tasks</span>
+                <span class="metric-badge" style="background: var(--color-status-info); color: var(--color-action-primary-text);">SYNTHETIC</span>
+            </div>
+            <div class="metric-value kpi">—</div>
+            <div class="metric-footer">
+                <span class="caption">No live task data</span>
+            </div>
+        </article>
+
+        <article class="card metric-card">
+            <div class="metric-header">
+                <span class="metric-label">Quota Remaining</span>
+                <span class="metric-badge" style="background: var(--color-status-warning); color: var(--color-surface-canvas);">UNKNOWN</span>
+            </div>
+            <div class="metric-value kpi">—</div>
+            <div class="metric-footer">
+                <span class="caption">No quota evidence</span>
+            </div>
+        </article>
+
+        <article class="card metric-card">
+            <div class="metric-header">
+                <span class="metric-label">Worker Status</span>
+                <span class="metric-badge" style="background: var(--color-status-neutral); color: var(--color-surface-canvas);">DISCONNECTED</span>
+            </div>
+            <div class="metric-value" style="font-size: var(--text-kpi); font-weight: 600;">—</div>
+            <div class="metric-footer">
+                <span class="caption">No heartbeat</span>
+            </div>
+        </article>
+
+        <article class="card metric-card">
+            <div class="metric-header">
+                <span class="metric-label">Project Scope</span>
+                <span class="metric-badge" style="background: var(--color-action-accent); color: var(--color-action-primary-text);">NONE</span>
+            </div>
+            <div class="metric-value" style="font-size: var(--text-kpi); font-weight: 600;">—</div>
+            <div class="metric-footer">
+                <span class="caption">Select a project</span>
+            </div>
+        </article>
+    </div>
+
+    <div class="content-grid">
+        <section class="card" aria-labelledby="quick-actions-heading">
+            <h2 id="quick-actions-heading" class="eyebrow">Quick Actions</h2>
+            <div class="action-grid">
+                <a href="chat" class="btn btn-primary" style="width: 100%; justify-content: center;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    Open Chat
+                </a>
+                <a href="projects" class="btn btn-secondary" style="width: 100%; justify-content: center;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    Manage Projects
+                </a>
+                <a href="teams" class="btn btn-secondary" style="width: 100%; justify-content: center;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                    Configure Teams
+                </a>
+                <a href="ai-resources" class="btn btn-secondary" style="width: 100%; justify-content: center;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/></svg>
+                    AI Resources
+                </a>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="system-status-heading">
+            <h2 id="system-status-heading" class="eyebrow">System Status</h2>
+            <div class="status-list">
+                <div class="status-item">
+                    <div class="status-indicator" style="background: var(--color-status-danger);" aria-hidden="true"></div>
+                    <div class="status-info">
+                        <span class="status-name">Core Connection</span>
+                        <span class="caption status-desc">Disconnected — No live data</span>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div class="status-indicator" style="background: var(--color-status-warning);" aria-hidden="true"></div>
+                    <div class="status-info">
+                        <span class="status-name">Quota Monitoring</span>
+                        <span class="caption status-desc">Unverified — Manual evidence only</span>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div class="status-indicator" style="background: var(--color-status-info);" aria-hidden="true"></div>
+                    <div class="status-info">
+                        <span class="status-name">Design System</span>
+                        <span class="caption status-desc">Active — Tokens v0.3 loaded</span>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <div class="status-indicator" style="background: var(--color-status-success);" aria-hidden="true"></div>
+                    <div class="status-info">
+                        <span class="status-name">Theme Service</span>
+                        <span class="caption status-desc">Operational — Scoped per circuit</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    // Overview placeholder - synthetic data only
+}
