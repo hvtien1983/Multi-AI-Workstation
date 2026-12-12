@@ -216,3 +216,108 @@ $result.Contents['REPORT.md']
 - Nếu dừng trước khi có gói, `Block -ClaimId ...` ghi `BLOCKED`. Chỉ sau khi Owner xác nhận lượt trước đã dừng và đồng ý nhận lại, dùng `Recover -ClaimId ... -OwnerApproved` để về `READY`. Lần Receive tiếp theo sinh claim mới. Không xóa claim thủ công hoặc tái sử dụng claim cũ.
 - Publish kiểm tra hai tệp đã được duyệt chia sẻ, ghi vào thư mục staging, xác minh hash, đổi tên thư mục và đọc lại gói trước khi cập nhật LATEST. Nếu gói đã có và pointer chưa cập nhật, dùng `Read` để kiểm tra, rồi `UpdateLatest -OwnerApproved` nếu Owner chọn trỏ lại đúng gói. Người đọc dùng TaskId và kiểm tra manifest cùng cả hai SHA-256. Khi tệp thiếu, sai hash hoặc chưa đồng bộ, coi là pending. Tính nguyên tử trên filesystem cục bộ không đảm bảo thứ tự đồng bộ trên Drive.
 - Chỉ xuất nội dung đã rà soát cho độc giả dự kiến. Giữ ngoài Drive thông tin xác thực, dữ liệu nhạy cảm, nhật ký thô và repo. Bộ lọc mẫu chỉ hỗ trợ rà soát. Không sửa tệp Requests hoặc manifest lịch sử. Dùng `Tasks/<TaskId>/` cho kết quả và `Decisions/` để ghi nhận phê duyệt sau đó.
+
+## Supervised Codex Desktop pilot
+
+This pilot offers `submit`, `status` and supervised `work` for one synthetic project on
+Windows PowerShell 7 with the system `winsqlite3.dll`. Use two Windows sessions.
+In the standard, non-admin Codex Desktop session, prepare a one-line JSON draft.
+In the Owner session, open a local terminal and confirm the draft.
+
+Run the installer from the reviewed checkout in the Owner session. Replace the
+account name below with the standard account that runs Codex Desktop.
+
+```powershell
+pwsh -NoProfile -File ./Install-MaiwPilot.ps1 -ProjectRef pilot-fixture -CodexAccount 'MY-PC\MaiwCodex'
+```
+
+The installer creates a fresh `MAIW-SyntheticPilot` under the Owner's local
+application data. The root ACL grants Owner, SYSTEM and Administrators full
+control. The scripts, configuration, database and SQLite sidecars inherit
+those permissions. The installed configuration fixes the Owner SID, project
+and database path. Before use, verify that the actual Codex Windows session
+uses the intended standard account, cannot access the installation or database,
+and cannot obtain Owner or administrator credentials.
+
+Run `Confirm-MaiwPilotTask.ps1` from the installed directory in the Owner
+terminal. Paste the **JSON draft as text** when prompted. For submit, the envelope
+is `{"action":"submit","request":{...}}`, where `request` is the complete v1
+request with the configured project and `dataClassification: SYNTHETIC`.
+A lookup draft looks like this:
+
+```json
+{"action":"status","taskId":"00000000-0000-0000-0000-000000000001"}
+```
+
+Review the displayed operation and type the one-time code in the same terminal.
+The launcher passes the in-memory snapshot to the protected local CLI. An
+empty or incorrect code cancels the operation. Return the resulting JSON to the
+chat manually. A successful submit yields `ACCEPTED` with a null `attemptId`
+and `verifyGate: NOT_RUN`.
+
+`Invoke-MaiwTask.ps1` is the underlying CLI within the Owner trust boundary.
+It checks the configured Windows SID and rejects non-synthetic submits.
+Interactive confirmation is provided by `Confirm-MaiwPilotTask.ps1`. The
+configuration is set at installation. To update an existing installation from
+a reviewed checkout, close the pilot window and run the following as Owner.
+Use the same `-InstallPath` on both commands if you installed elsewhere. The
+update replaces the scripts and preserves the configuration, database and TaskIds.
+
+From the reviewed checkout, the Owner can also open the pilot window:
+
+```powershell
+pwsh -NoProfile -File ./Install-MaiwPilot.ps1 -Update
+pwsh -NoProfile -STA -File ./Start-MaiwPilotUi.ps1
+```
+
+For an installation outside the default location, pass its absolute path
+using `-InstallPath`. Enter synthetic text and click **Gửi** to submit it.
+To run the local worker, paste a TaskId and click **Chạy giả lập**. The console
+equivalent is a draft with `"action":"work"` and `"taskId"`. The worker handles one
+approved `R0` task in the `synthetic` workspace, echoes its submitted scope as
+text, and stores one result and AttemptId in SQLite. Approving the same work
+again retrieves that result. The CLI returns `COMPLETED` for finished work
+and `verifyGate: NOT_RUN` for the text-only rehearsal.
+
+Check **Thử diff Git** before submitting to select the fixed Git fixture.
+The worker sets `status=ready` in `sample.txt` of a temporary Git repository.
+The result includes the exact diff, its SHA-256, baseline, TaskId, AttemptId
+and post-change checks. Use **Xem trạng thái** to retrieve the same evidence
+by TaskId. This fixture requires Git for Windows on PATH.
+
+To look up the task and its result, paste its TaskId and click **Xem trạng thái**.
+An empty field selects the last ID seen in this window. For each operation,
+review the captured request and enter the displayed confirmation code.
+The right panel shows the CLI outcome. Coordinator selections are labels for
+the rehearsal. The window invokes only the local pilot CLI.
+
+Run `pwsh -NoProfile -File tests/Test-MaiwTaskCli.ps1` for temporary deployments
+that exercise the SID check, rejection of redirected confirmation, captured
+draft, SQLite recovery and project scope. Use the actual two Windows sessions
+for the separate deployment access check.
+Run `pwsh -NoProfile -STA -File tests/Test-MaiwPilotUi.ps1` for the window's
+submit, work and status rehearsal on a temporary SQLite database.
+
+### Synthetic Kilo lifecycle and apply
+
+The optional Owner-managed `kiloPilot` configuration contains `approvedTaskId`,
+`baselineSha`, `preflightPath` and, for apply only, `applyRepoPath`. Keep the
+deployment disabled until the Owner authorizes a specific synthetic task and
+provides a valid 0 USD Kilo preflight. The pilot supports workspace
+`synthetic-kilo`, risk `R1` and scope `draft-hello-js`.
+
+After reviewing the proposed diff, the Owner can paste this draft into
+`Confirm-MaiwPilotTask.ps1`, substituting values from the stored evidence:
+
+```json
+{"action":"apply","taskId":"<TaskId>","attemptId":"<AttemptId>","diffSha256":"<SHA-256>"}
+```
+
+The trusted target must be a clean detached linked worktree at the configured
+baseline. Apply checks the stored diff and only adds `hello.js`. Status returns
+the saved apply receipt. A completed receipt is replayed without another write.
+A reservation left by an interrupted apply requires investigation before any
+new operation. Apply leaves the file uncommitted and performs no push.
+
+Run `pwsh -NoProfile -File tests/Test-MaiwKiloPilot.ps1` for offline coverage
+with a fake launcher and temporary linked worktree.

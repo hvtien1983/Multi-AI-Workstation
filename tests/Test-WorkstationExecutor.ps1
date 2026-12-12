@@ -93,28 +93,37 @@ if (mode === 'hang') {
     Assert-Throws { & $executor -TargetDirectory $nonGitDir -Task 'Check' -Worktree -CodexPath $fakeCodex } 'requires a Git repository'
     Assert-Throws { & $executor -TargetDirectory $targetRepo -Task ('x' * 300) -MaxBriefChars 256 -CodexPath $fakeCodex } 'exceeds MaxBriefChars'
 
-    # 2. API key override guardrail (blocks by default, zero stub launches)
-    $env:OPENAI_API_KEY = 'sk-proj-synthetic-0000000000000000'
-    $env:CODEX_API_KEY = ''
-    $global:LASTEXITCODE = 0
-    $blockedJson = & $executor -TargetDirectory $targetRepo -Task 'Should block' -CodexPath $fakeCodex | ConvertFrom-Json
-    Assert-Check ($LASTEXITCODE -eq 1 -and $blockedJson.Status -eq 'FAIL' -and $blockedJson.ExecutionStatus -eq 'BLOCKED' -and $blockedJson.Reason -eq 'API_KEY_OVERRIDE_BLOCKED' -and -not $blockedJson.Started) 'API key override blocked without starting Codex'
-    Assert-Check (-not (Test-Path -LiteralPath $env:FAKE_CODEX_STARTS)) 'stub did not launch when blocked'
-    $blockedJournal = & $reader -Path $blockedJson.LogPath
-    Assert-Check ($blockedJournal.IsComplete -and -not $blockedJournal.Events[-1].Data.ContentStored) 'blocked task wrote metadata-only journal'
-
-    # Explicit -AllowApiKey permits execution
-    $allowOut = & $executor -TargetDirectory $targetRepo -Task 'Allowed with flag' -CodexPath $fakeCodex -AllowApiKey | ConvertFrom-Json
-    Assert-Check ($LASTEXITCODE -eq 0 -and $allowOut.Status -eq 'PASS') 'AllowApiKey overrides API key guard'
+    # 2. API key overrides and the retired switch block before launch.
     $env:OPENAI_API_KEY = ''
+    $env:CODEX_API_KEY = ''
+    $blockedCases = @(
+        @{ Key = 'OPENAI_API_KEY'; LegacySwitch = $false; Reason = 'API_KEY_OVERRIDE_BLOCKED' }
+        @{ Key = 'OPENAI_API_KEY'; LegacySwitch = $true; Reason = 'API_KEY_OVERRIDE_BLOCKED' }
+        @{ Key = 'CODEX_API_KEY'; LegacySwitch = $false; Reason = 'API_KEY_OVERRIDE_BLOCKED' }
+        @{ Key = 'CODEX_API_KEY'; LegacySwitch = $true; Reason = 'API_KEY_OVERRIDE_BLOCKED' }
+        @{ Key = ''; LegacySwitch = $true; Reason = 'ALLOW_API_KEY_UNSUPPORTED' }
+    )
+    foreach ($case in $blockedCases) {
+        if ($case.Key) { Set-Item -LiteralPath "Env:$($case.Key)" -Value 'synthetic-test-key' }
+        $global:LASTEXITCODE = 0
+        $blockedJson = & $executor -TargetDirectory $targetRepo -Task 'Should block' -CodexPath $fakeCodex -AllowApiKey:$case.LegacySwitch | ConvertFrom-Json
+        Assert-Check ($LASTEXITCODE -eq 1 -and $blockedJson.Status -eq 'FAIL' -and $blockedJson.ExecutionStatus -eq 'BLOCKED' -and $blockedJson.Reason -eq $case.Reason -and -not $blockedJson.Started) "blocked before launch (key '$($case.Key)', legacy switch $($case.LegacySwitch))"
+        Assert-Check (-not (Test-Path -LiteralPath $env:FAKE_CODEX_STARTS)) 'stub did not launch when blocked'
+        $blockedJournal = & $reader -Path $blockedJson.LogPath
+        Assert-Check ($blockedJournal.IsComplete -and -not $blockedJournal.Events[-1].Data.ContentStored) 'blocked task wrote metadata-only journal'
+        if ($case.Key) { Clear-Item -LiteralPath "Env:$($case.Key)" }
+    }
 
     # 3. BriefFile with multiline Unicode, Worktree, Ephemeral, Model, ReasoningEffort, AddDirectory
     $briefFile = Join-Path $fixture 'task-brief.md'
     $briefContent = "# Task Brief`nGoal: Sửa lỗi phân quyền BusinessHub — Đề xuất 😀`nFiles: src/Program.cs"
     [IO.File]::WriteAllText($briefFile, $briefContent, [Text.UTF8Encoding]::new($false))
     $env:FAKE_CODEX_MODE = 'normal'
+    $global:LASTEXITCODE = 0
     $passResult = & $executor -TargetDirectory $targetRepo -TaskBriefPath $briefFile -Sandbox workspace-write -Worktree -Ephemeral -Model 'gpt-6.2-sol' -ReasoningEffort 'low' -AddDirectory $extraDir -CodexPath $fakeCodex 2>$null | ConvertFrom-Json
     Assert-Check ($LASTEXITCODE -eq 0 -and $passResult.Status -eq 'PASS' -and $passResult.ExecutionStatus -eq 'PASS') 'normal brief execution passes'
+    Assert-Check (@(Get-Content -LiteralPath $env:FAKE_CODEX_STARTS).Count -eq 1) 'clean environment launched the stub exactly once'
+    Write-Output 'API key guard: 6/6 offline cases passed'
     Assert-Check ($passResult.Reply -ceq 'Đề xuất tiếng Việt, 日本語, 中文, 😀') 'exact UTF-8 reply from -o file'
     Assert-Check ($passResult.ThreadId -eq 'thread-fake-001' -and $passResult.Usage.input_tokens -eq 120 -and $passResult.Usage.output_tokens -eq 18) 'thread and usage parsed'
     $captured = [IO.File]::ReadAllText($env:FAKE_CODEX_ARGS_OUT, [Text.UTF8Encoding]::new($false)) | ConvertFrom-Json

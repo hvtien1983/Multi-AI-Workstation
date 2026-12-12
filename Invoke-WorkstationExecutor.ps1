@@ -124,7 +124,6 @@ if ($promptText.Length -gt $MaxBriefChars) {
     throw "Task brief length ($($promptText.Length) chars) exceeds MaxBriefChars ($MaxBriefChars). Narrow the brief before calling Codex."
 }
 
-$resolvedCodex = Resolve-WorkstationCodexPath -ExplicitPath $CodexPath
 if ($CancellationFile) {
     $CancellationFile = foreach ($signal in $CancellationFile) {
         $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($signal)
@@ -148,7 +147,13 @@ function Add-ExecutorEvent {
 }
 
 $apiKeyOverride = Get-ChildItem Env: | Where-Object { $_.Name -in 'OPENAI_API_KEY', 'CODEX_API_KEY' -and $_.Value } | Select-Object -First 1
-if ($apiKeyOverride -and -not $AllowApiKey) {
+if ($apiKeyOverride -or $AllowApiKey) {
+    $reason = if ($apiKeyOverride) { 'API_KEY_OVERRIDE_BLOCKED' } else { 'ALLOW_API_KEY_UNSUPPORTED' }
+    $errorMessage = if ($apiKeyOverride) {
+        "Unset $($apiKeyOverride.Name) and omit -AllowApiKey to use the signed-in ChatGPT account."
+    } else {
+        'The -AllowApiKey switch is no longer supported. Omit it to use the signed-in ChatGPT account.'
+    }
     $blockedData = @{
         Channel = 'INTERNAL_EXECUTOR'
         Executor = 'Codex'
@@ -157,7 +162,7 @@ if ($apiKeyOverride -and -not $AllowApiKey) {
         Started = $false
         Status = 'FAIL'
         ExecutionStatus = 'BLOCKED'
-        Reason = 'API_KEY_OVERRIDE_BLOCKED'
+        Reason = $reason
         ContentStored = $false
     }
     Add-ExecutorEvent 'task_completed' $blockedData
@@ -165,14 +170,15 @@ if ($apiKeyOverride -and -not $AllowApiKey) {
         TaskId = $taskId
         Status = 'FAIL'
         ExecutionStatus = 'BLOCKED'
-        Reason = 'API_KEY_OVERRIDE_BLOCKED'
+        Reason = $reason
         Started = $false
         LogPath = $logPath
-        Error = "Environment variable $($apiKeyOverride.Name) is set. Unset it to use the ChatGPT subscription or pass -AllowApiKey explicitly."
+        Error = $errorMessage
     } | ConvertTo-Json -Depth 5
     exit 1
 }
 
+$resolvedCodex = Resolve-WorkstationCodexPath -ExplicitPath $CodexPath
 $taskData = @{
     Channel = 'INTERNAL_EXECUTOR'
     Executor = 'Codex'
