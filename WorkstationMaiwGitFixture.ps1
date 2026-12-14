@@ -53,6 +53,15 @@ function Assert-MaiwTextFileRequest($Request) {
     }
 }
 
+function Assert-MaiwCodeFileRequest($Request) {
+    if ($Request.risk -cne 'R1' -or $Request.requestedScope.Count -ne 1 -or
+        $Request.requestedScope[0] -cne 'create-js-file' -or $Request.file -isnot [System.Collections.IDictionary] -or
+        $Request.file.Count -ne 2 -or $Request.file.name -notmatch '^[a-z0-9][a-z0-9_-]{0,63}\.js\z' -or
+        $Request.file.content -isnot [string] -or [string]::IsNullOrWhiteSpace($Request.file.content) -or
+        [Text.Encoding]::UTF8.GetByteCount($Request.file.content) -gt 8192 -or
+        $Request.file.content -match '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]') { throw 'INVALID_REQUEST' }
+}
+
 function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId, [string]$Scope = 'create-maiw-hello-page', $Request) {
     $root = Assert-LocalPilotPath $Route.RepoPath
     $options = @('--no-optional-locks','-c','core.fsmonitor=false')
@@ -64,7 +73,7 @@ function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId, [string]
     }
     $head = (Invoke-MaiwFixtureGit $root ($options + @('rev-parse','--verify','HEAD'))).Trim()
     if ($head -cne $Route.BaselineSha) { throw 'R1_BASELINE_MISMATCH' }
-    if ($Scope -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo','create-text-file')) { throw 'WORKER_SCOPE_INVALID' }
+    if ($Scope -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo','create-text-file','create-js-file')) { throw 'WORKER_SCOPE_INVALID' }
     $files = [ordered]@{
         'index.html' = @'
 <!doctype html>
@@ -149,6 +158,10 @@ form.addEventListener('submit', (event) => {
         foreach ($file in $(if ($Request.files) { @($Request.files) } else { @($Request.file) })) {
             $files[$file.name] = $file.content
         }
+    }
+    if ($Scope -ceq 'create-js-file') {
+        Assert-MaiwCodeFileRequest $Request
+        $files = [ordered]@{ $Request.file.name = $Request.file.content }
     }
     foreach ($name in $files.Keys) {
         $path = Assert-LocalPilotPath (Join-Path $root $name)
