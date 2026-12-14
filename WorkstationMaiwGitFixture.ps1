@@ -35,18 +35,20 @@ function Invoke-MaiwFixtureGit($Root, [string[]]$Arguments, [int]$ExpectedExitCo
 }
 
 function Assert-MaiwTextFileRequest($Request) {
-    $file = $Request.file
+    $files = if ($Request.files) { @($Request.files) } elseif ($Request.file) { @($Request.file) } else { @() }
     if ($Request.risk -cne 'R1' -or $Request.requestedScope -isnot [array] -or
         $Request.requestedScope.Count -ne 1 -or $Request.requestedScope[0] -cne 'create-text-file' -or
         $Request.coordinator -isnot [string] -or [string]::IsNullOrWhiteSpace($Request.coordinator) -or
         $Request.coordinator.Length -gt 80 -or $Request.workers -isnot [array] -or
         $Request.workers.Count -ne 1 -or $Request.workers[0] -cne 'PowerShell' -or $Request.costTier -cne 'LOW' -or
-        $file -isnot [System.Collections.IDictionary] -or $file.Count -ne 2 -or
-        $file.name -isnot [string] -or $file.name -cnotmatch '^[a-z0-9][a-z0-9_-]{0,63}\.(md|txt)\z' -or
-        $file.name -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])\.' -or
-        $file.content -isnot [string] -or [string]::IsNullOrWhiteSpace($file.content) -or
-        [Text.Encoding]::UTF8.GetByteCount($file.content) -gt 8192 -or
-        $file.content -match '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]') {
+        $files.Count -lt 1 -or $files.Count -gt 2 -or
+        @($files | Where-Object { $_ -isnot [System.Collections.IDictionary] -or $_.Count -ne 2 -or
+            $_.name -isnot [string] -or $_.name -cnotmatch '^[a-z0-9][a-z0-9_-]{0,63}\.(md|txt)\z' -or
+            $_.name -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])\.' -or
+            $_.content -isnot [string] -or [string]::IsNullOrWhiteSpace($_.content) -or
+            [Text.Encoding]::UTF8.GetByteCount($_.content) -gt 8192 -or
+            $_.content -match '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]' }).Count -gt 0 -or
+        @($files.name | Group-Object).Where({ $_.Count -gt 1 }).Count) {
         throw 'INVALID_REQUEST'
     }
 }
@@ -144,7 +146,9 @@ form.addEventListener('submit', (event) => {
     if ($Scope -ceq 'create-text-file') {
         Assert-MaiwTextFileRequest $Request
         $files = [ordered]@{}
-        $files[$Request.file.name] = $Request.file.content
+        foreach ($file in $(if ($Request.files) { @($Request.files) } else { @($Request.file) })) {
+            $files[$file.name] = $file.content
+        }
     }
     foreach ($name in $files.Keys) {
         $path = Assert-LocalPilotPath (Join-Path $root $name)
