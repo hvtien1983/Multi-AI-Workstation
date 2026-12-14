@@ -65,3 +65,27 @@ $config.htmlR1.approvedTaskId=$id
 Save-TestConfiguration
 if ((Invoke-TestStep work $null $id 3).error -cne 'R1_FILE_EXISTS') { throw 'Overwrite guard failed' }
 'PASS: generic R1 CLI, LOW policy, path validation, approval, exact text, replay and overwrite protection'
+
+$jsRoot = Join-Path $fixture 'js-worktree'
+$null = Invoke-MaiwFixtureGit $source @('worktree','add','--quiet','--detach',$jsRoot,$baseline)
+$config.htmlR1.repoPath = $jsRoot
+Save-TestConfiguration
+$request.requestedScope = @('create-js-file')
+$request.idempotencyKey = 'js-invalid'
+$request.file = @{name='greeting.js'; content='function greet( {'}
+$id = (Invoke-TestStep submit $request '').taskId
+$config.htmlR1.approvedTaskId = $id
+Save-TestConfiguration
+if ((Invoke-TestStep work $null $id 4).error -cne 'GIT_FIXTURE_TEST_FAILED' -or
+    (Invoke-MaiwFixtureGit $jsRoot @('status','--porcelain'))) { throw 'Invalid JavaScript was not rolled back' }
+$request.idempotencyKey = 'js-valid'
+$request.file.content = 'function greet(name) { return "Xin chào, " + name + "!"; }'
+$id = (Invoke-TestStep submit $request '').taskId
+$config.htmlR1.approvedTaskId = $id
+Save-TestConfiguration
+$worked = Invoke-TestStep work $null $id
+$reopened = Invoke-TestStep status $null $id
+if ($reopened.verifyGate -cne 'PASS' -or $reopened.result.kind -cne 'R1_JS_FILE' -or
+    $worked.attemptId -cne $reopened.attemptId -or 'Node.js syntax check' -cnotin $reopened.result.evidence.checks -or
+    -not (Invoke-TestStep work $null $id).replayed) { throw 'JavaScript evidence or replay failed' }
+'PASS: JavaScript syntax, rollback, evidence and replay'

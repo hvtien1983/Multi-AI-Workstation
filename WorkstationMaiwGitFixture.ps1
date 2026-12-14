@@ -54,9 +54,15 @@ function Assert-MaiwTextFileRequest($Request) {
 }
 
 function Assert-MaiwCodeFileRequest($Request) {
-    if ($Request.risk -cne 'R1' -or $Request.requestedScope.Count -ne 1 -or
+    if ($Request.risk -cne 'R1' -or $Request.requestedScope -isnot [array] -or $Request.requestedScope.Count -ne 1 -or
+        $Request.coordinator -isnot [string] -or [string]::IsNullOrWhiteSpace($Request.coordinator) -or
+        $Request.coordinator.Length -gt 80 -or $Request.workers -isnot [array] -or
+        $Request.workers.Count -ne 1 -or $Request.workers[0] -cne 'PowerShell' -or
+        $Request.costTier -cne 'LOW' -or $Request.ContainsKey('files') -or
         $Request.requestedScope[0] -cne 'create-js-file' -or $Request.file -isnot [System.Collections.IDictionary] -or
-        $Request.file.Count -ne 2 -or $Request.file.name -notmatch '^[a-z0-9][a-z0-9_-]{0,63}\.js\z' -or
+        $Request.file.Count -ne 2 -or $Request.file.name -isnot [string] -or
+        $Request.file.name -cnotmatch '^[a-z0-9][a-z0-9_-]{0,63}\.js\z' -or
+        $Request.file.name -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])\.' -or
         $Request.file.content -isnot [string] -or [string]::IsNullOrWhiteSpace($Request.file.content) -or
         [Text.Encoding]::UTF8.GetByteCount($Request.file.content) -gt 8192 -or
         $Request.file.content -match '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]') { throw 'INVALID_REQUEST' }
@@ -188,6 +194,18 @@ form.addEventListener('submit', (event) => {
             (Invoke-MaiwFixtureGit $root ($options + @('rev-parse','--verify','HEAD'))).Trim() -cne $head) {
             throw 'GIT_FIXTURE_TEST_FAILED'
         }
+        $checks = @('Detached worktree at approved baseline',"Only $($files.Keys -join ', ') added")
+        if ($Scope -ceq 'create-js-file') {
+            $node = Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
+            $nodePath = Join-Path $root $Request.file.name
+            $savedNodeOptions = $env:NODE_OPTIONS
+            try {
+                $env:NODE_OPTIONS = $null
+                & $node.Source --check $nodePath 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'GIT_FIXTURE_TEST_FAILED' }
+            } finally { $env:NODE_OPTIONS = $savedNodeOptions }
+            $checks += 'Node.js syntax check'
+        }
         $diff = foreach ($name in $files.Keys) {
             Invoke-MaiwFixtureGit $root ($options + @('diff','--no-index','--no-ext-diff','--no-textconv','--no-color','--','/dev/null',$name)) 1
         }
@@ -198,7 +216,7 @@ form.addEventListener('submit', (event) => {
             baselineSha = $head
             diff = $patch
             diffSha256 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($patch)))
-            checks = @('Detached worktree at approved baseline',"Only $($files.Keys -join ', ') added")
+            checks = $checks
             outcome = 'PASS'
         }
     } catch {

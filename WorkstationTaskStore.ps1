@@ -85,7 +85,8 @@ function Invoke-MaiwSyntheticWork([IntPtr]$Db, [string]$Principal, [string]$Proj
         $isReadOnlyR0 = $ReadOnlyR0 -and $request.workspaceRef -is [string] -and
             $request.workspaceRef -ceq $ReadOnlyR0.WorkspaceRef
         $isHtmlR1 = $HtmlR1 -and $request.workspaceRef -is [string] -and $request.workspaceRef -ceq $HtmlR1.WorkspaceRef
-        if (@('create-text-file','create-js-file') | Where-Object { $_ -cin @($request.requestedScope) } -and -not $isHtmlR1) {
+        if (-not $isHtmlR1 -and ('create-text-file' -cin @($request.requestedScope) -or
+            'create-js-file' -cin @($request.requestedScope))) {
             throw 'WORKER_SCOPE_INVALID'
         }
         if (-not $isReadOnlyR0 -and -not $isHtmlR1 -and ($request.workspaceRef -isnot [string] -or $request.workspaceRef -cnotin @('synthetic','synthetic-git'))) {

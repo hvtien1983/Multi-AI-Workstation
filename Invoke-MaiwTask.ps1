@@ -62,9 +62,12 @@ try {
    if (-not $config.HtmlR1 -or $request.workspaceRef -cne $config.HtmlR1.WorkspaceRef) {
     throw 'WORKER_SCOPE_INVALID'
    }
-  } elseif (($scope.Count -eq 1 -and $scope[0] -ceq 'create-text-file') -or $request.Contains('file') -or $request.Contains('files') -or
-      $request.Contains('coordinator') -or $request.Contains('workers') -or $request.Contains('costTier')) {
+  } elseif (($scope.Count -eq 1 -and $scope[0] -ceq 'create-text-file') -or $request.ContainsKey('file') -or $request.ContainsKey('files') -or
+      $request.ContainsKey('coordinator') -or $request.ContainsKey('workers') -or $request.ContainsKey('costTier')) {
    Assert-MaiwTextFileRequest $request
+   if (-not $config.HtmlR1 -or $request.workspaceRef -cne $config.HtmlR1.WorkspaceRef) {
+    throw 'WORKER_SCOPE_INVALID'
+   }
   }
   $canonical=ConvertTo-Json -InputObject (Canon $request) -Depth 80 -Compress
   $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($canonical)))
