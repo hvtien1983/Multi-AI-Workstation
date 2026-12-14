@@ -108,7 +108,7 @@ function Invoke-MaiwSyntheticWork([IntPtr]$Db, [string]$Principal, [string]$Proj
         }
         if ($isHtmlR1) {
             if ($TaskId -cne $HtmlR1.ApprovedTaskId) { throw 'R1_OWNER_APPROVAL_REQUIRED' }
-            if ($request.requestedScope.Count -ne 1 -or $request.requestedScope[0] -cne 'create-maiw-hello-page') {
+            if ($request.requestedScope.Count -ne 1 -or $request.requestedScope[0] -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo')) {
                 throw 'WORKER_SCOPE_INVALID'
             }
             if ($request.baselineSha -isnot [string] -or $request.baselineSha -cne $HtmlR1.BaselineSha) {
@@ -126,7 +126,7 @@ function Invoke-MaiwSyntheticWork([IntPtr]$Db, [string]$Principal, [string]$Proj
             }
             if ($isHtmlR1) {
                 $result.kind = 'R1_HTML_PAGE'
-                $result.evidence = Invoke-MaiwHtmlR1 $HtmlR1 $TaskId $result.attemptId
+                $result.evidence = Invoke-MaiwHtmlR1 $HtmlR1 $TaskId $result.attemptId $request.requestedScope[0]
             } elseif ($isReadOnlyR0) {
                 $result.kind = 'R0_GIT_STATUS'
                 $result.evidence = Invoke-MaiwReadOnlyR0 $ReadOnlyR0 $TaskId $result.attemptId

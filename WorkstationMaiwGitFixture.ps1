@@ -34,7 +34,7 @@ function Invoke-MaiwFixtureGit($Root, [string[]]$Arguments, [int]$ExpectedExitCo
     } finally { $process.Dispose() }
 }
 
-function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId) {
+function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId, [string]$Scope = 'create-maiw-hello-page') {
     $root = Assert-LocalPilotPath $Route.RepoPath
     $options = @('--no-optional-locks','-c','core.fsmonitor=false')
     $gitFile = Assert-LocalPilotPath (Join-Path $root '.git')
@@ -45,6 +45,7 @@ function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId) {
     }
     $head = (Invoke-MaiwFixtureGit $root ($options + @('rev-parse','--verify','HEAD'))).Trim()
     if ($head -cne $Route.BaselineSha) { throw 'R1_BASELINE_MISMATCH' }
+    if ($Scope -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo')) { throw 'WORKER_SCOPE_INVALID' }
     $files = [ordered]@{
         'index.html' = @'
 <!doctype html>
@@ -66,6 +67,63 @@ document.getElementById('first-code').addEventListener('click', () => {
 });
 '@
     }
+    if ($Scope -cin @('create-sum-page','create-sum-demo')) {
+        $files = [ordered]@{
+            'index.html' = @'
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tính tổng hai số | MAIW</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="calculator" aria-labelledby="page-title">
+    <h1 id="page-title">Tính tổng hai số</h1>
+    <form id="sum-form">
+      <label for="first-number">Số thứ nhất</label>
+      <input id="first-number" name="firstNumber" type="number" step="any" required>
+      <label for="second-number">Số thứ hai</label>
+      <input id="second-number" name="secondNumber" type="number" step="any" required>
+      <button type="submit">Tính tổng</button>
+    </form>
+    <p id="result" role="status" aria-live="polite">Nhập hai số rồi bấm “Tính tổng”.</p>
+  </main>
+</body>
+</html>
+'@
+            'style.css' = @'
+:root { font-family: system-ui, sans-serif; color: #1f2937; background: #f3f4f6; }
+* { box-sizing: border-box; }
+body { display: grid; min-height: 100vh; margin: 0; place-items: center; }
+.calculator { width: min(100% - 2rem, 28rem); padding: 2rem; background: white; border: 1px solid #d1d5db; border-radius: 0.75rem; }
+h1 { margin-top: 0; }
+label { display: block; margin: 1rem 0 0.35rem; font-weight: 600; }
+input, button { width: 100%; padding: 0.7rem; font: inherit; }
+button { margin-top: 1.25rem; cursor: pointer; }
+#result { min-height: 1.5rem; margin-bottom: 0; font-weight: 600; }
+'@
+            'script.js' = @'
+const form = document.getElementById('sum-form');
+const result = document.getElementById('result');
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const first = Number(document.getElementById('first-number').value);
+  const second = Number(document.getElementById('second-number').value);
+  result.textContent = `Kết quả: ${first + second}`;
+});
+'@
+        }
+    }
+    if ($Scope -ceq 'create-sum-demo') {
+        $files = [ordered]@{
+            'sum-demo.html' = $files['index.html'].Replace('href="style.css"','href="sum-demo.css"').Replace('src="script.js"','src="sum-demo.js"')
+            'sum-demo.css' = $files['style.css']
+            'sum-demo.js' = $files['script.js']
+        }
+    }
     foreach ($name in $files.Keys) {
         $path = Assert-LocalPilotPath (Join-Path $root $name)
         if (Test-Path -LiteralPath $path) { throw 'R1_FILE_EXISTS' }
@@ -83,7 +141,8 @@ document.getElementById('first-code').addEventListener('click', () => {
         }
         $status = Invoke-MaiwFixtureGit $root $statusArgs
         $entries = @($status -split '\r?\n' | Where-Object { $_ })
-        if ($entries.Count -ne 2 -or '?? index.html' -cnotin $entries -or '?? test.js' -cnotin $entries -or
+        $expectedEntries = @($files.Keys | ForEach-Object { "?? $_" })
+        if ($entries.Count -ne $expectedEntries.Count -or @($expectedEntries | Where-Object { $_ -cnotin $entries }).Count -gt 0 -or
             (Invoke-MaiwFixtureGit $root ($options + @('rev-parse','--verify','HEAD'))).Trim() -cne $head) {
             throw 'GIT_FIXTURE_TEST_FAILED'
         }
@@ -97,7 +156,7 @@ document.getElementById('first-code').addEventListener('click', () => {
             baselineSha = $head
             diff = $patch
             diffSha256 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($patch)))
-            checks = @('Detached worktree at approved baseline','Only index.html and test.js added')
+            checks = @('Detached worktree at approved baseline',"Only $($files.Keys -join ', ') added")
             outcome = 'PASS'
         }
     } catch {
