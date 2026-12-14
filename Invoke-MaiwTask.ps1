@@ -49,13 +49,20 @@ try {
  $principal=$config.OwnerSid
  if($Action -eq 'submit'){
   $raw=[Console]::In.ReadToEnd();try{$request=ConvertFrom-Json -InputObject $raw -AsHashtable -ErrorAction Stop}catch{throw 'INVALID_REQUEST'}
-  $allowedFields = @('schemaVersion','idempotencyKey','projectRef','workspaceRef','baselineSha','briefRef','briefSha256','risk','dataClassification','requestedScope','acceptanceCriteria','parentTaskId')
+  $allowedFields = @('schemaVersion','idempotencyKey','projectRef','workspaceRef','baselineSha','briefRef','briefSha256','risk','dataClassification','requestedScope','acceptanceCriteria','parentTaskId','file','coordinator','workers','costTier')
   if ($request -isnot [System.Collections.IDictionary] -or @($request.Keys | Where-Object { $_ -cnotin $allowedFields }).Count -gt 0 -or $request.projectRef -isnot [string]) {
    throw 'INVALID_REQUEST'
   }
   if($request.schemaVersion -ne 1 -or -not $request.idempotencyKey -or $request.idempotencyKey.Length -gt 256 -or -not $request.projectRef -or -not $request.workspaceRef -or -not $request.baselineSha -or -not $request.briefRef -or -not $request.briefSha256 -or -not $request.risk -or -not $request.dataClassification -or -not $request.requestedScope -or -not $request.acceptanceCriteria){throw 'INVALID_REQUEST'}
   if($request.projectRef -cne $ProjectRef){throw 'PROJECT_FORBIDDEN'}
   if($request.dataClassification -isnot [string] -or $request.dataClassification -cne 'SYNTHETIC'){throw 'SYNTHETIC_REQUIRED'}
+  if ('create-text-file' -cin @($request.requestedScope) -or $request.Contains('file') -or
+      $request.Contains('coordinator') -or $request.Contains('workers') -or $request.Contains('costTier')) {
+   Assert-MaiwTextFileRequest $request
+   if (-not $config.HtmlR1 -or $request.workspaceRef -cne $config.HtmlR1.WorkspaceRef) {
+    throw 'WORKER_SCOPE_INVALID'
+   }
+  }
   $canonical=ConvertTo-Json -InputObject (Canon $request) -Depth 80 -Compress
   $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($canonical)))
  }

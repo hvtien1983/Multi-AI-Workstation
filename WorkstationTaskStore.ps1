@@ -85,6 +85,9 @@ function Invoke-MaiwSyntheticWork([IntPtr]$Db, [string]$Principal, [string]$Proj
         $isReadOnlyR0 = $ReadOnlyR0 -and $request.workspaceRef -is [string] -and
             $request.workspaceRef -ceq $ReadOnlyR0.WorkspaceRef
         $isHtmlR1 = $HtmlR1 -and $request.workspaceRef -is [string] -and $request.workspaceRef -ceq $HtmlR1.WorkspaceRef
+        if ('create-text-file' -cin @($request.requestedScope) -and -not $isHtmlR1) {
+            throw 'WORKER_SCOPE_INVALID'
+        }
         if (-not $isReadOnlyR0 -and -not $isHtmlR1 -and ($request.workspaceRef -isnot [string] -or $request.workspaceRef -cnotin @('synthetic','synthetic-git'))) {
             throw 'WORKER_SYNTHETIC_WORKSPACE_REQUIRED'
         }
@@ -108,7 +111,7 @@ function Invoke-MaiwSyntheticWork([IntPtr]$Db, [string]$Principal, [string]$Proj
         }
         if ($isHtmlR1) {
             if ($TaskId -cne $HtmlR1.ApprovedTaskId) { throw 'R1_OWNER_APPROVAL_REQUIRED' }
-            if ($request.requestedScope.Count -ne 1 -or $request.requestedScope[0] -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo')) {
+            if ($request.requestedScope.Count -ne 1 -or $request.requestedScope[0] -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo','create-text-file')) {
                 throw 'WORKER_SCOPE_INVALID'
             }
             if ($request.baselineSha -isnot [string] -or $request.baselineSha -cne $HtmlR1.BaselineSha) {
@@ -126,7 +129,11 @@ function Invoke-MaiwSyntheticWork([IntPtr]$Db, [string]$Principal, [string]$Proj
             }
             if ($isHtmlR1) {
                 $result.kind = 'R1_HTML_PAGE'
-                $result.evidence = Invoke-MaiwHtmlR1 $HtmlR1 $TaskId $result.attemptId $request.requestedScope[0]
+                $result.evidence = Invoke-MaiwHtmlR1 $HtmlR1 $TaskId $result.attemptId $request.requestedScope[0] $request
+                if ($request.requestedScope[0] -ceq 'create-text-file') {
+                    $result.kind = 'R1_TEXT_FILE'
+                    $result.coordination = @{coordinator=$request.coordinator; worker=$request.workers[0]; costTier=$request.costTier; providerInvocations=0}
+                }
             } elseif ($isReadOnlyR0) {
                 $result.kind = 'R0_GIT_STATUS'
                 $result.evidence = Invoke-MaiwReadOnlyR0 $ReadOnlyR0 $TaskId $result.attemptId

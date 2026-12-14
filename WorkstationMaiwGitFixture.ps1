@@ -34,7 +34,24 @@ function Invoke-MaiwFixtureGit($Root, [string[]]$Arguments, [int]$ExpectedExitCo
     } finally { $process.Dispose() }
 }
 
-function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId, [string]$Scope = 'create-maiw-hello-page') {
+function Assert-MaiwTextFileRequest($Request) {
+    $file = $Request.file
+    if ($Request.risk -cne 'R1' -or $Request.requestedScope -isnot [array] -or
+        $Request.requestedScope.Count -ne 1 -or $Request.requestedScope[0] -cne 'create-text-file' -or
+        $Request.coordinator -isnot [string] -or [string]::IsNullOrWhiteSpace($Request.coordinator) -or
+        $Request.coordinator.Length -gt 80 -or $Request.workers -isnot [array] -or
+        $Request.workers.Count -ne 1 -or $Request.workers[0] -cne 'PowerShell' -or $Request.costTier -cne 'LOW' -or
+        $file -isnot [System.Collections.IDictionary] -or $file.Count -ne 2 -or
+        $file.name -isnot [string] -or $file.name -cnotmatch '^[a-z0-9][a-z0-9_-]{0,63}\.(md|txt)\z' -or
+        $file.name -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])\.' -or
+        $file.content -isnot [string] -or [string]::IsNullOrWhiteSpace($file.content) -or
+        [Text.Encoding]::UTF8.GetByteCount($file.content) -gt 8192 -or
+        $file.content -match '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]') {
+        throw 'INVALID_REQUEST'
+    }
+}
+
+function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId, [string]$Scope = 'create-maiw-hello-page', $Request) {
     $root = Assert-LocalPilotPath $Route.RepoPath
     $options = @('--no-optional-locks','-c','core.fsmonitor=false')
     $gitFile = Assert-LocalPilotPath (Join-Path $root '.git')
@@ -45,7 +62,7 @@ function Invoke-MaiwHtmlR1($Route, [string]$TaskId, [string]$AttemptId, [string]
     }
     $head = (Invoke-MaiwFixtureGit $root ($options + @('rev-parse','--verify','HEAD'))).Trim()
     if ($head -cne $Route.BaselineSha) { throw 'R1_BASELINE_MISMATCH' }
-    if ($Scope -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo')) { throw 'WORKER_SCOPE_INVALID' }
+    if ($Scope -cnotin @('create-maiw-hello-page','create-sum-page','create-sum-demo','create-text-file')) { throw 'WORKER_SCOPE_INVALID' }
     $files = [ordered]@{
         'index.html' = @'
 <!doctype html>
@@ -124,6 +141,11 @@ form.addEventListener('submit', (event) => {
             'sum-demo.js' = $files['script.js']
         }
     }
+    if ($Scope -ceq 'create-text-file') {
+        Assert-MaiwTextFileRequest $Request
+        $files = [ordered]@{}
+        $files[$Request.file.name] = $Request.file.content
+    }
     foreach ($name in $files.Keys) {
         $path = Assert-LocalPilotPath (Join-Path $root $name)
         if (Test-Path -LiteralPath $path) { throw 'R1_FILE_EXISTS' }
@@ -134,10 +156,13 @@ form.addEventListener('submit', (event) => {
     try {
         foreach ($name in $files.Keys) {
             $path = Join-Path $root $name
-            $bytes = [Text.Encoding]::UTF8.GetBytes(($files[$name] -replace "`r`n","`n") + "`n")
+            $content = $files[$name] -replace '\r\n|\r', "`n"
+            if (-not $content.EndsWith("`n")) { $content += "`n" }
+            $bytes = [Text.Encoding]::UTF8.GetBytes($content)
             $stream = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
             $created.Add($path)
             try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+            if ([IO.File]::ReadAllText($path) -cne $content) { throw 'GIT_FIXTURE_TEST_FAILED' }
         }
         $status = Invoke-MaiwFixtureGit $root $statusArgs
         $entries = @($status -split '\r?\n' | Where-Object { $_ })
