@@ -25,7 +25,11 @@ param(
 
     [string] $PreflightPath,
 
-    [System.Collections.IDictionary] $OutputConstraints
+    [System.Collections.IDictionary] $OutputConstraints,
+
+    [string] $CopilotPath,
+
+    [string] $AntigravityPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,6 +39,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WorkstationOutputConstraints.ps1')
 $constraints = Resolve-WorkstationOutputConstraints -Task $Task -Constraints $OutputConstraints -HasConstraints:($PSBoundParameters.ContainsKey('OutputConstraints')) -LegacyMaxWords $MaxResponseWords -HasLegacyMax:($PSBoundParameters.ContainsKey('MaxResponseWords'))
 $constraintParameters = @{}
+$launcherParameters = @{}
+if ($PSBoundParameters.ContainsKey('CopilotPath')) { $launcherParameters.CopilotPath = $CopilotPath }
+if ($PSBoundParameters.ContainsKey('AntigravityPath')) { $launcherParameters.AntigravityPath = $AntigravityPath }
 if ($constraints) { $constraintParameters.OutputConstraints = $constraints }
 $policy = Get-WorkstationDataDecision -Classification $DataClassification -Text $Task
 $Providers = @($Providers | Sort-Object -Unique)
@@ -74,6 +81,7 @@ function Add-TaskEvent {
     $metadata = $Data.Clone()
     $metadata.Remove('Reply')
     $metadata.Remove('Error')
+    $metadata.Remove('Recovery')
     Write-WorkstationTaskEvent -LogPath $logPath -TaskId $taskId -Type $Type -Data $metadata
 }
 
@@ -116,10 +124,14 @@ try {
             $preflight = $null
             try {
                 $result.Started = $true
-                $result = & $bridge -Provider $providerName -Mode $Mode -Task $Task -AsResult -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification -PreflightPath $PreflightPath -PreflightResult ([ref]$preflight) @stopParameters @constraintParameters
+                $result = & $bridge -Provider $providerName -Mode $Mode -Task $Task -AsResult -TimeoutSeconds $timeouts[$providerName] -DataClassification $policy.Classification -PreflightPath $PreflightPath -PreflightResult ([ref]$preflight) @stopParameters @constraintParameters @launcherParameters
             } catch {
                 $result.Error = 'Provider execution failed. Check the execution status and provider setup.'
                 $data = $_.Exception.Data
+                if ($data['ErrorCode']) {
+                    $result.ErrorCode = $data['ErrorCode']
+                    $result.Recovery = $data['Recovery']
+                }
                 $result.ExecutionStatus = if ($data['ExecutionStatus']) { $data['ExecutionStatus'] } else { 'FAIL' }
                 if ($data['PolicyReason']) { $result.PolicyReason = $data['PolicyReason'] }
                 if ($data['TimeoutScope']) { $result.TimeoutScope = $data['TimeoutScope'] }
@@ -191,3 +203,4 @@ try {
 if ($status -eq 'FAIL') {
     exit 1
 }
+exit 0

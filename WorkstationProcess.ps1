@@ -11,7 +11,31 @@ if ($Worker) {
         $request = [Console]::ReadLine() | ConvertFrom-Json
         if (-not $request.FilePath) { throw 'Worker received no executable path.' }
         $arguments = @($request.Arguments)
-        & $request.FilePath @arguments
+        $arguments = [string[]]@($request.Arguments | ForEach-Object { [string]$_ })
+        $extension = [IO.Path]::GetExtension($request.FilePath)
+        if ($extension -ieq '.ps1') {
+            & $request.FilePath @arguments
+            exit $LASTEXITCODE
+        }
+
+        if (-not ('Workstation.ProcessJob' -as [type])) {
+            Add-Type -Path (Join-Path $PSScriptRoot 'WorkstationProcessJob.cs')
+        }
+        $childJob = [Workstation.ProcessJob]::new()
+        try {
+            if ($extension -ieq '.cmd' -or $extension -ieq '.bat') {
+                $cmdPath = Join-Path ([Environment]::SystemDirectory) 'cmd.exe'
+                $inner = [Workstation.ProcessJob]::BuildCommandLine($request.FilePath, $arguments)
+                $exitCode = $childJob.RunContainedRaw($cmdPath, "/d /s /c `"$inner`"", $request.StdinFilePath)
+            } else {
+                $resolved = (Get-Command -Name $request.FilePath -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)
+                $targetExe = if ($resolved) { $resolved.Source } else { $request.FilePath }
+                $exitCode = $childJob.RunContained($targetExe, $arguments, $request.StdinFilePath)
+            }
+            exit $exitCode
+        } finally {
+            $childJob.Dispose()
+        }
         exit $LASTEXITCODE
     } catch {
         [Console]::Error.WriteLine($_.Exception.Message)
@@ -50,7 +74,8 @@ function Invoke-WorkstationProcess {
         [int] $TimeoutSeconds,
         [string[]] $CancellationFile,
         [long] $CouncilDeadlineTimestamp,
-        [hashtable] $Environment = @{}
+        [hashtable] $Environment = @{},
+        [string] $StdinText
     )
 
     $startedAt = [Diagnostics.Stopwatch]::GetTimestamp()
@@ -70,7 +95,15 @@ function Invoke-WorkstationProcess {
     $stop = Get-WorkstationStopReason @stopParameters
     if ($stop) { return $stop + @{ Started = $false } }
 
-    $payload = @{ FilePath = $FilePath; Arguments = $Arguments } | ConvertTo-Json -Compress
+    $stdinFile = $null
+    $encoding = [Text.UTF8Encoding]::new($false)
+    if ($PSBoundParameters.ContainsKey('StdinText')) {
+        $stdinFile = Join-Path ([IO.Path]::GetTempPath()) ("workstation-stdin-" + [guid]::NewGuid().ToString('N') + '.txt')
+        [IO.File]::WriteAllText($stdinFile, $StdinText, $encoding)
+    }
+    $payloadObject = @{ FilePath = $FilePath; Arguments = $Arguments }
+    if ($stdinFile) { $payloadObject.StdinFilePath = $stdinFile }
+    $payload = $payloadObject | ConvertTo-Json -Compress
     $encoding = [Text.UTF8Encoding]::new($false)
     $launch = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'))
     foreach ($argument in '-NoLogo','-NoProfile','-NonInteractive','-File',$PSCommandPath,'-Worker') {
@@ -135,5 +168,6 @@ function Invoke-WorkstationProcess {
     } finally {
         $job.Dispose()
         $process.Dispose()
+        if ($stdinFile) { Remove-Item -LiteralPath $stdinFile -ErrorAction SilentlyContinue }
     }
 }

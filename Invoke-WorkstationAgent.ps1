@@ -106,6 +106,16 @@ $prompt = if ($SmokeTest) {
     "You are an advisory agent. $($roles[$Mode]) Work only with the material supplied below.`n`n${outputInstruction}Task:`n$Task"
 }
 
+function Stop-ProviderExecution {
+    param([string] $Code, [string] $Message, [string] $Recovery, $Started)
+
+    $failure = [InvalidOperationException]::new("$Message $Recovery")
+    $failure.Data['ErrorCode'] = $Code
+    $failure.Data['Recovery'] = $Recovery
+    if ($null -ne $Started) { $failure.Data['Started'] = [bool]$Started }
+    throw $failure
+}
+
 $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
 $childEnvironment = @{}
 try {
@@ -135,7 +145,7 @@ try {
     try {
         $run = Invoke-WorkstationProcess -Environment $childEnvironment -FilePath $executable -Arguments $nativeArguments -WorkingDirectory $scratch.FullName -TimeoutSeconds $TimeoutSeconds -CancellationFile $CancellationFile -CouncilDeadlineTimestamp $CouncilDeadlineTimestamp
     } catch {
-        throw "$Provider could not start or complete its isolated worker."
+        Stop-ProviderExecution WORKER_FAILED "$Provider could not start or complete its isolated worker." 'Check the local CLI path and worker setup.' $null
     }
 } finally {
     Remove-Item -LiteralPath $scratch.FullName -ErrorAction SilentlyContinue
@@ -150,18 +160,22 @@ if ($run.ExecutionStatus -in 'TIMEOUT', 'CANCELLED') {
     throw $failure
 }
 if ($run.ExitCode -ne 0) {
-    throw "$Provider CLI exited with code $($run.ExitCode). Check CLI authentication and usage limits."
+    Stop-ProviderExecution CLI_EXIT_NONZERO "$Provider CLI exited with code $($run.ExitCode)." 'Check CLI sign-in, model access and remaining quota before another call.' $run.Started
+}
+
+if ([string]::IsNullOrWhiteSpace($run.Stdout)) {
+    Stop-ProviderExecution EMPTY_REPLY "$Provider CLI returned no assistant message." 'Check the selected model and whether the CLI produced an assistant reply.' $run.Started
 }
 
 if ($Provider -eq 'Antigravity') {
-    try { $result = $run.Stdout | ConvertFrom-Json } catch { throw "$Provider returned invalid JSON." }
+    try { $result = $run.Stdout | ConvertFrom-Json } catch { Stop-ProviderExecution INVALID_JSON "$Provider returned invalid JSON." 'Check the installed CLI version and machine-readable output mode.' $run.Started }
     if ($result.status -ne 'SUCCESS') {
-        throw 'Antigravity CLI did not complete the request successfully.'
+        Stop-ProviderExecution REQUEST_UNSUCCESSFUL 'Antigravity CLI did not complete the request successfully.' 'Check the selected model and provider request status.' $run.Started
     }
     $reply = [string] $result.response
 } else {
     $messages = foreach ($line in ($run.Stdout -split '\r?\n')) {
-        try { $event = $line | ConvertFrom-Json } catch { throw "$Provider returned invalid JSON." }
+        try { $event = $line | ConvertFrom-Json } catch { Stop-ProviderExecution INVALID_JSON "$Provider returned invalid JSON." 'Check the installed CLI version and machine-readable output mode.' $run.Started }
         if ($event.type -eq 'assistant.message' -and $event.data.content) {
             $event.data.content
         } elseif ($event.type -eq 'text' -and $event.part.text) {
@@ -174,7 +188,7 @@ if (-not $PreserveReplyWhitespace -and -not $constraints -and -not $AsResult) {
     $reply = $reply.Trim()
 }
 if ([string]::IsNullOrWhiteSpace($reply)) {
-    throw "$Provider CLI returned no assistant message."
+    Stop-ProviderExecution EMPTY_REPLY "$Provider CLI returned no assistant message." 'Check the selected model and whether the CLI produced an assistant reply.' $run.Started
 }
 if ($SmokeTest -and $reply -cne $expected) {
     throw "$Provider CLI returned an unexpected smoke-test response."

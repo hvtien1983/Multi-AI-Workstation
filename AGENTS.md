@@ -1,20 +1,28 @@
 # Multi-AI Workstation
 
-Use Codex as the coordinator and executor. Treat responses from provider agents as advice and verify findings before applying changes.
+Use **Google Antigravity** as the **Main Coordinator** and sole synthesis/verification gatekeeper. Treat responses from external providers and executor runs as proposals and verify findings before presenting to the Project Owner.
 
-- **FAST** runs in Codex directly.
-- **CONSULT** asks Copilot for options and trade-offs.
-- **RESEARCH** asks Copilot to synthesize supplied material. Codex verifies claims against primary sources.
-- **AUDIT** asks Copilot to review a supplied excerpt and identify concrete issues.
-- **COUNCIL** uses `Invoke-WorkstationCouncil.ps1` to ask at least two verified providers independently about the same public or synthetic task. Codex reconciles the results and reports any provider failures. Add `Antigravity` to `-Providers` for Gemini when its included quota is available. Task logs are local under `.workstation/tasks/`.
+## Ma trận phân vai & luồng điều phối
 
-Run `Invoke-WorkstationAgent.ps1` with PowerShell 7. Copilot is the default. Select `-Provider Kilo` only for public or synthetic inputs because Kilo Auto Free may route to providers that retain prompts. Supply only the task text or excerpts needed for the review. Keep credentials and private project context out of this public repository. Use Copilot with paid overage disabled. Check a newly added provider with a synthetic prompt before routing project work to it.
+- **Project Owner:** Ra quyết định cuối cùng, duyệt phạm vi/chi phí và nghiệm thu.
+- **ChatGPT (nhóm nghiệp vụ):** Nghiên cứu nghiệp vụ, định hướng, phản biện đầu bài. Tài liệu nghiệp vụ gốc và báo cáo nghiệm thu chính thức có thể đi qua Google Drive Handoff; spec kỹ thuật và bàn giao task chi tiết cho agent chuẩn hóa bằng Markdown trong Git.
+- **Google Antigravity (Main Coordinator):** Tiếp nhận yêu cầu, phân luồng (**Fast-track** / **Full-flow**), đọc repo trước để khoanh vùng file và viết `task_brief` gọn, quản lý trạng thái/nhật ký/worktree, chạy **Verify Gate** (build/test/evidence) trước khi báo cáo Owner.
+  - **Fast-track** (sửa lỗi nhỏ, task rõ ràng): Antigravity phân tích → tự xử lý hoặc giao subagent nội bộ (`flash` / `flash_lite`) → Verify Gate → báo Owner.
+  - **Full-flow** (tính năng mới, đổi kiến trúc, bài toán phức tạp): Antigravity khảo sát repo, khoanh vùng file & viết `task_brief` gọn → tham vấn/phản biện độc lập nếu cần → giao thực thi đúng chuyên môn → Verify Gate → báo Owner.
+- **Subagent nội bộ / Kilo Auto Free:** Đọc hiểu nhẹ, nghiên cứu nhanh, code thông thường/boilerplate. **Bắt buộc:** mọi dữ liệu gửi qua `Kilo Auto Free` chỉ được là `PUBLIC` hoặc `SYNTHETIC`, tuyệt đối không đẩy mã nguồn hay dữ liệu thật của dự án ra ngoài.
+- **Codex CLI (`Invoke-WorkstationExecutor.ps1`):** Chỉ dùng cho **code phức tạp** (logic lõi, refactor lớn, migration khó) qua kênh thực thi nội bộ. Antigravity phải đọc repo mục tiêu trước để đóng gói `task_brief` hẹp nhất có thể (đúng file, đúng mục tiêu, đúng tiêu chí kiểm chứng) nhằm tiết kiệm hạn mức Codex.
+- **Tham vấn độc lập (`CONSULT`, `RESEARCH`, `AUDIT`, `COUNCIL`):** Dùng `Invoke-WorkstationAgent.ps1` và `Invoke-WorkstationCouncil.ps1` (Copilot, Kilo, Antigravity) trên dữ liệu `PUBLIC`/`SYNTHETIC` đã xác minh preflight 0 USD.
 
-The bridge requires an explicit -DataClassification PUBLIC or SYNTHETIC for tasks sent to any provider. Verify the classification before calling the bridge. Omitted and disallowed classifications must stay blocked. Smoke tests send fixed synthetic text. Council journals contain decision metadata and status, while eligible replies are returned in the command result.
+## Quy tắc vận hành hai kênh
 
-Before calling any provider, obtain current Owner-confirmed cost evidence and pass -PreflightPath as described in README.md. ASK and SKIP never start a provider, including smoke tests. Use FAST when the required evidence is unavailable.
-
-Declare response length through -OutputConstraints only. MaxWords is inclusive and mandatory when a constraint is supplied. TargetWords is optional. Clarify conflicts before dispatch and keep length instructions out of -Task.
+1. **Kênh tham vấn công khai/giả lập (`Invoke-WorkstationAgent.ps1`, `Invoke-WorkstationCouncil.ps1`):**
+   - Chạy bằng PowerShell 7. Copilot là mặc định cho single-agent; Council hỏi độc lập ít nhất 2 provider đã xác minh; `Kilo` chỉ nhận `PUBLIC` hoặc `SYNTHETIC`.
+   - Bắt buộc khai báo `-DataClassification PUBLIC` hoặc `SYNTHETIC`. Omitted và các mức khác (`INTERNAL`, `CONFIDENTIAL`, `SECRET`, `UNKNOWN`) bị chặn. Smoke test gửi chuỗi mẫu cố định.
+   - Trước khi gọi bất kỳ advisory provider nào (kể cả smoke test), phải có bằng chứng chi phí còn hiệu lực do Owner xác nhận qua `-PreflightPath`. `ASK` và `SKIP` chặn khởi chạy; dùng Fast-track nội bộ khi thiếu bằng chứng.
+   - Khai báo giới hạn độ dài qua `-OutputConstraints` (`MaxWords` bắt buộc tính bao gồm, `TargetWords` tùy chọn); không đặt chỉ dẫn độ dài trong `-Task`. Nhật ký JSONL dưới `.workstation/tasks/` chỉ lưu metadata.
+2. **Kênh thực thi code nội bộ (`Invoke-WorkstationExecutor.ps1`):**
+   - Dùng cho tác vụ code phức tạp tại repo đích cục bộ (ví dụ `BusinessHub`). Không đẩy mã nguồn nội bộ sang Copilot/Kilo/Council.
+   - Tái sử dụng `WorkstationProcess.ps1` + `WorkstationProcessJob.cs` + `WorkstationTaskControl.ps1`, mặc định `-Sandbox read-only` (chỉ bật `-Sandbox workspace-write` hoặc `-Worktree` khi được phép ghi), chặn override `OPENAI_API_KEY`/`CODEX_API_KEY` ngoài tài khoản ChatGPT đã đăng nhập, và chỉ ghi nhật ký metadata-only.
 
 ## Bàn giao với Phòng nghiên cứu
 

@@ -32,8 +32,11 @@ if (provider === 'Kilo') {
 }
 require('node:fs').appendFileSync(process.env.FIX001_STARTS, provider + '\n');
 if (process.env.FIX001_FAIL === provider) {
+  process.stderr.write('err02-raw-fixture-marker');
   process.exitCode = 9;
-} else {
+} else if (process.env.FIX001_BAD_OUTPUT === 'invalid') {
+  process.stdout.write('err02-raw-fixture-marker');
+} else if (process.env.FIX001_BAD_OUTPUT !== 'empty') {
   const smoke = { Copilot: 'WORKSTATION_BRIDGE_OK', Kilo: 'KILO_BRIDGE_OK', Antigravity: 'ANTIGRAVITY_BRIDGE_OK' };
   const reply = process.env.FIX001_SMOKE === 'True' ? smoke[provider] : process.env.FIX001_REPLY;
   const event = provider === 'Antigravity' ? { status: 'SUCCESS', response: reply }
@@ -52,7 +55,7 @@ if (process.env.FIX001_FAIL === provider) {
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $fixtureEvidence -Encoding utf8NoBOM
 
     $proxy = @'
-param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string[]] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult)
+param($Provider, $Mode, $Task, [switch] $SmokeTest, [switch] $PreserveReplyWhitespace, [int] $TimeoutSeconds, [string[]] $CancellationFile, [long] $CouncilDeadlineTimestamp, [string] $DataClassification, [string] $PreflightPath, [ref] $PreflightResult, [System.Collections.IDictionary] $OutputConstraints, [switch] $AsResult, [string] $CopilotPath, [string] $AntigravityPath)
 $env:FIX001_PROVIDER = $Provider
 $env:FIX001_SMOKE = [string] $SmokeTest.IsPresent
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Encoding utf8NoBOM -Value ($Provider + ':' + $Mode)
@@ -60,6 +63,8 @@ $fake = Join-Path $PSScriptRoot 'fake-cli.cmd'
 if (-not $PreflightPath) { $PreflightPath = Join-Path $PSScriptRoot 'preflight.json' }
 $params = @{ Provider = $Provider; CopilotPath = $fake; AntigravityPath = $fake; PreflightPath = $PreflightPath }
 if ($PreflightResult) { $params.PreflightResult = $PreflightResult }
+if ($PSBoundParameters.ContainsKey('CopilotPath')) { $params.CopilotPath = $CopilotPath }
+if ($PSBoundParameters.ContainsKey('AntigravityPath')) { $params.AntigravityPath = $AntigravityPath }
 if ($SmokeTest) {
     $params.SmokeTest = $true
 } else {
@@ -97,6 +102,47 @@ if ($SmokeTest) {
 
     $council = Join-Path $fixture 'Invoke-WorkstationCouncil.ps1'
     $reader = Join-Path $fixture 'Read-WorkstationJournal.ps1'
+    foreach ($case in @(
+        @{ Mode = 'exit'; Code = 'CLI_EXIT_NONZERO'; Hint = 'quota' },
+        @{ Mode = 'invalid'; Code = 'INVALID_JSON'; Hint = 'output mode' },
+        @{ Mode = 'empty'; Code = 'EMPTY_REPLY'; Hint = 'assistant reply' }
+    )) {
+        try {
+            $env:FIX001_BAD_OUTPUT = $case.Mode
+            if ($case.Mode -eq 'exit') { $env:FIX001_FAIL = 'Antigravity' }
+            $directError = try {
+                & $bridge -Provider Antigravity -Mode AUDIT -Task 'Synthetic error fixture' -DataClassification SYNTHETIC
+                $null
+            } catch { $_.Exception }
+            Assert-Check ($directError.Data['ErrorCode'] -eq $case.Code -and $directError.Message -match $case.Hint -and $directError.Message -notmatch 'err02-raw-fixture-marker') "direct error classification for $($case.Mode)"
+
+            $failed = & $council -Mode AUDIT -Task 'Synthetic error fixture' -DataClassification SYNTHETIC -Providers Antigravity,Kilo | ConvertFrom-Json
+            $fixtureExit = $LASTEXITCODE
+            $first = $failed.Results[0]
+            Assert-Check ($fixtureExit -eq 1 -and $first.ExecutionStatus -eq 'FAIL' -and $first.ErrorCode -eq $case.Code -and $first.Recovery -match $case.Hint) "Council diagnostics for $($case.Mode)"
+            $rawJournal = Get-Content -LiteralPath $failed.LogPath -Raw
+            Assert-Check ($rawJournal -match $case.Code -and $rawJournal -notmatch 'err02-raw-fixture-marker|Recovery') "journal keeps only safe error metadata for $($case.Mode)"
+        } finally {
+            Remove-Item Env:FIX001_FAIL,Env:FIX001_BAD_OUTPUT -ErrorAction SilentlyContinue
+        }
+    }
+    Write-Output 'PASS: ERR-02 classifies exit, invalid JSON and empty stdout without exposing raw output'
+
+    $alternateLauncher = Join-Path $fixture 'alternate-cli.cmd'
+    Copy-Item -LiteralPath (Join-Path $fixture 'fake-cli.cmd') -Destination $alternateLauncher
+    $explicitPaths = @{ CopilotPath = $alternateLauncher; AntigravityPath = $alternateLauncher }
+    $explicitRun = & $council -Mode AUDIT -Task 'Synthetic launcher fixture' -DataClassification SYNTHETIC -Providers Antigravity,Copilot @explicitPaths | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 0 -and @($explicitRun.Results | Where-Object { $_.Preflight.Decision -eq 'ALLOW' }).Count -eq 2) 'Council accepts verified explicit launchers'
+    $explicitSmoke = & (Join-Path $fixture 'Test-Workstation.ps1') -IncludeAntigravity @explicitPaths | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 0 -and @($explicitSmoke | Where-Object Status -eq PASS).Count -eq 3) 'smoke test accepts verified explicit launchers'
+    $explicitPaths.CopilotPath = Join-Path $fixture 'missing-cli.cmd'
+    $missingRun = & $council -Mode AUDIT -Task 'Synthetic launcher fixture' -DataClassification SYNTHETIC -Providers Antigravity,Copilot @explicitPaths | ConvertFrom-Json
+    $missing = $missingRun.Results | Where-Object Provider -eq Copilot
+    Assert-Check ($LASTEXITCODE -eq 1 -and $missing.Preflight.Reason -eq 'LAUNCHER_UNAVAILABLE' -and -not $missing.Started) 'Council forwards missing explicit launcher and preflight blocks it'
+    $missingSmoke = & (Join-Path $fixture 'Test-Workstation.ps1') -IncludeAntigravity @explicitPaths | ConvertFrom-Json
+    $missing = $missingSmoke | Where-Object Provider -eq Copilot
+    Assert-Check ($LASTEXITCODE -eq 1 -and $missing.Status -eq 'FAIL' -and $missing.Reply -match 'LAUNCHER_UNAVAILABLE') 'smoke test forwards missing explicit launcher and preflight blocks it'
+    Write-Output 'PASS: explicit Council and smoke launcher paths still go through preflight'
     $run = & $council -Mode AUDIT -Task 'Unicode round-trip' -DataClassification SYNTHETIC -Providers Copilot,Kilo,Antigravity | ConvertFrom-Json
     $journal = & $reader -Path $run.LogPath
     Assert-Check ($journal.IsComplete -and -not $journal.HasTruncatedTail -and $journal.Events.Count -eq 5) 'journal completeness'
