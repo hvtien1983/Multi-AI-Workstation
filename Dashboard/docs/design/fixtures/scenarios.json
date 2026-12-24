@@ -1,0 +1,106 @@
+{
+  "synthetic": true,
+  "status": "NOT TESTED",
+  "cases": [
+    {
+      "id": "FX-01",
+      "scenario": "shared account",
+      "expected": "distinct project contexts; count AccountRef once"
+    },
+    {
+      "id": "FX-02",
+      "scenario": "team version changes",
+      "expected": "existing task keeps snapshot"
+    },
+    {
+      "id": "FX-03",
+      "scenario": "stale and unknown quota",
+      "expected": "no fabricated 0/ALLOW; separate windows"
+    },
+    {
+      "id": "FX-04",
+      "scenario": "ASK/SKIP and invalid classification",
+      "expected": "no execution"
+    },
+    {
+      "id": "FX-05",
+      "scenario": "Council partial timeout",
+      "expected": "preserve individual results; no global PASS"
+    },
+    {
+      "id": "FX-06",
+      "scenario": "incomplete journal",
+      "expected": "show incomplete and unknown result"
+    },
+    {
+      "id": "FX-07",
+      "scenario": "execution completed validation FAIL",
+      "expected": "not Approved"
+    },
+    {
+      "id": "FX-08",
+      "scenario": "offline and cancel requested",
+      "expected": "not Cancelled until confirmed"
+    },
+    {
+      "id": "FX-09",
+      "scenario": "double submit/reconnect",
+      "expected": "no duplicate run; idempotency contract gap"
+    },
+    {
+      "id": "FX-10",
+      "scenario": "preview unsupported/expired",
+      "expected": "disabled; no fabricated URL"
+    },
+    {
+      "id": "CH-FX-01",
+      "scenario": "ordinary question",
+      "expected": "no task/run"
+    },
+    {
+      "id": "CH-FX-02",
+      "scenario": "switch project with draft",
+      "expected": "isolated draft and context"
+    },
+    {
+      "id": "CH-FX-03",
+      "scenario": "coordinator/team change",
+      "expected": "historical sender and snapshot unchanged"
+    },
+    {
+      "id": "CH-FX-04",
+      "scenario": "ASK/SKIP or evidence expired",
+      "expected": "no execution; request appropriate approval"
+    },
+    {
+      "id": "CH-FX-05",
+      "scenario": "offline/reconnect/double submit",
+      "expected": "preserve draft; no duplicate run"
+    },
+    {
+      "id": "CH-FX-06",
+      "scenario": "new message while reading old",
+      "expected": "no forced scroll"
+    },
+    {
+      "id": "CH-FX-07",
+      "scenario": "completed execution validation FAIL",
+      "expected": "not accepted"
+    },
+    {
+      "id": "CH-FX-08",
+      "scenario": "unsupported/pending cancel",
+      "expected": "no false Cancelled"
+    },
+    {
+      "id": "CH-FX-09",
+      "scenario": "mobile keyboard long code IME",
+      "expected": "composer usable; no accidental send"
+    },
+    {
+      "id": "CH-FX-10",
+      "scenario": "missing evidence / unauthorized / demo",
+      "expected": "no fake PASS; redact"
+    }
+  ]
+}

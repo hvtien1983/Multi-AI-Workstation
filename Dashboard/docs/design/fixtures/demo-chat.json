@@ -1,0 +1,55 @@
+{
+  "schema": "design-chat-fixture-v0.3",
+  "synthetic": true,
+  "notRuntimeContract": true,
+  "mode": "demo",
+  "extraSpendAllowedUsd": 0,
+  "conversations": [
+    {
+      "conversationRef": "conv-a-demo",
+      "projectRef": "project-a",
+      "workspaceRef": "workspace-a-demo",
+      "teamRef": "team-a",
+      "teamVersion": 1,
+      "draft": "",
+      "messages": [
+        {
+          "messageRef": "m1",
+          "type": "message",
+          "senderRole": "Owner",
+          "content": "Kiểm tra chức năng đăng nhập."
+        },
+        {
+          "messageRef": "m2",
+          "type": "taskBrief",
+          "senderRole": "Coordinator",
+          "agentRef": "Antigravity",
+          "content": "Đề xuất kiểm tra, sửa lỗi và chạy test.",
+          "taskId": "task-demo-chat-001",
+          "preflight": "UNKNOWN",
+          "execution": "Draft",
+          "validation": "NOT TESTED",
+          "acceptance": "Pending",
+          "source": "synthetic"
+        }
+      ]
+    },
+    {
+      "conversationRef": "conv-b-demo",
+      "projectRef": "project-b",
+      "workspaceRef": "workspace-b-demo",
+      "teamRef": "team-b",
+      "teamVersion": 2,
+      "draft": "Bản nháp riêng Project B",
+      "messages": []
+    }
+  ],
+  "capabilities": {
+    "liveSend": false,
+    "persistence": "unknown",
+    "streaming": false,
+    "cancel": "unknown",
+    "attachments": "unknown"
+  },
+  "note": "Fixture demonstrates a proposed brief, not live execution; workspace fixture includes independent running/validation scenarios, not an event stream for this conversation. No provider calls."
+}

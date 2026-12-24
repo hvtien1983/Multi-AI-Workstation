@@ -2,7 +2,7 @@
 
 **Claude Code** là **Điều phối viên chính (Main Coordinator)** trên Windows: chỉ huy, lập kế hoạch và sửa code chính. **Codex CLI** review chéo và nhận việc khó qua kênh thực thi nội bộ. **Kilo Auto Free** nghiên cứu và làm việc phụ, chỉ với dữ liệu `PUBLIC`/`SYNTHETIC`. **Project Owner** duyệt trước mỗi lần merge. ChatGPT Project (nhóm nghiệp vụ) giữ nghiên cứu nghiệp vụ, phản biện đầu bài và quyết định thiết kế (tài liệu gốc/báo cáo chính thức có thể qua Google Drive Handoff, còn spec kỹ thuật và bàn giao task cho agent chuẩn hóa bằng Markdown trong Git).
 
-[Hướng dẫn phân tuyến và theo dõi hạn mức](OPERATING-GUIDE.md)
+[Hướng dẫn phân tuyến và theo dõi hạn mức](OPERATING-GUIDE.md) · [Dashboard (prototype)](Dashboard/README.md)
 
 ## Kiến trúc điều phối
 
