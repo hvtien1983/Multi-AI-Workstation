@@ -1,0 +1,6 @@
+# Nguồn và giới hạn — v0.3
+- Baseline: ZIP Workstation-Dashboard-Design-v0.2, 26 payload entries được kiểm SHA-256 theo manifest trước khi hợp nhất. Giữ gói v0.2 nguyên trạng trên Drive; lịch sử foundation v0.1 giữ nguyên.
+- `DESIGN.md` mới do Owner cung cấp (Dark Professional Control Center, 229 dòng) và `Multi-AI-Control-Center.html` (28 dòng, CSS + JS prototype lịch sử): đã đọc nội dung qua file tools; palette, dimensions, responsive và QA UI-01..12 được trích/đối chiếu. File tools không cấp raw-byte materialization cho hai nguồn; vì vậy không có bản sao nguyên gốc của HTML/Markdown trong ZIP. Đây là đặc tả dẫn xuất, không phải bản sao nguyên văn. Không chạy HTML/JS.
+- Ảnh 2086.png/2089.png được sao nguyên byte vào wireframes. Ảnh minh họa v0.2 giữ nguyên. Không có ảnh screenshot runtime mới.
+- DES-004-R01 / R02, các quyết định Owner đồng ý ngày 07/12/2026: bổ sung Dark Professional và Chat. Định hướng stack/quota/roles và UI–Core từ v0.2, chưa xác minh bản checkout Core mới nhất.
+- Các thiết kế Light bổ sung, breakpoint inspector, target accessibility và fixture cases là thông số thiết kế cần kiểm thử. Không cài package, vendor upstream skills, thực thi provider, cập nhật Core hoặc nghiệm thu UI. Quyền sử dụng ảnh/tài liệu Owner cung cấp chỉ theo phạm vi nội bộ; nếu phân phối bên ngoài, kiểm tra quyền riêng.

@@ -1,0 +1,266 @@
+{
+  "version": "0.3",
+  "status": "approved-direction-baseline-not-audited",
+  "themes": [
+    "light",
+    "dark",
+    "system"
+  ],
+  "colors": {
+    "surface.canvas": {
+      "light": "#F5F7FA",
+      "dark": "#0D111B"
+    },
+    "surface.panel": {
+      "light": "#FFFFFF",
+      "dark": "#151C2A"
+    },
+    "text.primary": {
+      "light": "#172033",
+      "dark": "#E9EEF8"
+    },
+    "text.secondary": {
+      "light": "#475569",
+      "dark": "#94A3B8"
+    },
+    "border.subtle": {
+      "light": "#DCE3EC",
+      "dark": "#293348"
+    },
+    "action.primary.fill": {
+      "light": "#1D4ED8",
+      "dark": "#3268DB"
+    },
+    "action.primary.text": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
+    "status.success.text": {
+      "light": "#166534",
+      "dark": "#51D7A0"
+    },
+    "status.warning.text": {
+      "light": "#92400E",
+      "dark": "#F2C66C"
+    },
+    "status.danger.text": {
+      "light": "#B91C1C",
+      "dark": "#FB8B91"
+    },
+    "status.info.text": {
+      "light": "#1D4ED8",
+      "dark": "#6EA8FE"
+    },
+    "status.neutral.text": {
+      "light": "#475569",
+      "dark": "#94A3B8"
+    },
+    "surface.sidebar": {
+      "light": "#FFFFFF",
+      "dark": "#101623"
+    },
+    "action.accent": {
+      "light": "#1D4ED8",
+      "dark": "#6EA8FE"
+    },
+    "action.secondary.fill": {
+      "light": "#E2E8F0",
+      "dark": "#1E293B"
+    },
+    "nav.inactive.text": {
+      "light": "#475569",
+      "dark": "#A9B7CB"
+    },
+    "nav.active.fill": {
+      "light": "#DBEAFE",
+      "dark": "#23324D"
+    },
+    "nav.active.border": {
+      "light": "#BFDBFE",
+      "dark": "#30456B"
+    },
+    "nav.active.text": {
+      "light": "#1D4ED8",
+      "dark": "#C2D9FF"
+    },
+    "surface.input": {
+      "light": "#FFFFFF",
+      "dark": "#0F1521"
+    },
+    "text.label": {
+      "light": "#334155",
+      "dark": "#C6D1E2"
+    },
+    "surface.code": {
+      "light": "#F1F5F9",
+      "dark": "#0C121D"
+    },
+    "text.code": {
+      "light": "#172033",
+      "dark": "#C7D6ED"
+    },
+    "surface.workflow": {
+      "light": "#EFF6FF",
+      "dark": "#1B293F"
+    },
+    "border.workflow": {
+      "light": "#BFDBFE",
+      "dark": "#354969"
+    },
+    "surface.avatar": {
+      "light": "#DBEAFE",
+      "dark": "#27344D"
+    },
+    "progress.track": {
+      "light": "#E2E8F0",
+      "dark": "#252F43"
+    },
+    "notice.fill": {
+      "light": "#FFFBEB",
+      "dark": "#221E1B"
+    },
+    "notice.border": {
+      "light": "#B45309",
+      "dark": "#6C5733"
+    },
+    "notice.text": {
+      "light": "#92400E",
+      "dark": "#EFDCAC"
+    },
+    "mode.active.fill": {
+      "light": "#DBEAFE",
+      "dark": "#203253"
+    }
+  },
+  "font": {
+    "body": [
+      "Segoe UI",
+      "system-ui",
+      "sans-serif"
+    ],
+    "mono": [
+      "ui-monospace",
+      "monospace"
+    ],
+    "bodyDesktopPx": 14,
+    "bodyMobilePx": 14,
+    "captionPx": 12,
+    "h1Px": 30,
+    "h1MobilePx": 25,
+    "h2Px": 17,
+    "h3Px": 15,
+    "kpiPx": 29,
+    "kpiMobilePx": 23,
+    "tableBodyPx": 13,
+    "tableHeaderPx": 11,
+    "badgePx": 11,
+    "eyebrowPx": 11,
+    "codePx": 12,
+    "lineHeight": 1.6,
+    "h1LineHeight": 1.2
+  },
+  "spacingPx": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    18,
+    20,
+    22,
+    24,
+    25,
+    28,
+    32,
+    34,
+    40,
+    48
+  ],
+  "radiusPx": [
+    6,
+    8,
+    12
+  ],
+  "iconPx": [
+    16,
+    20,
+    24
+  ],
+  "controls": {
+    "desktopPx": [
+      36,
+      40
+    ],
+    "mobilePrimaryMinPx": 44,
+    "focusOutlinePx": 2,
+    "focusOffsetPx": 2
+  },
+  "breakpointsPx": {
+    "mobileMax": 650,
+    "tabletMax": 1000,
+    "desktopMin": 1001,
+    "chatInspectorSuggestedMin": 1440
+  },
+  "defaultTheme": "dark",
+  "layout": {
+    "sidebarPx": 234,
+    "sidebarPaddingPx": [
+      22,
+      14
+    ],
+    "mainMaxPx": 1500,
+    "mainPaddingPx": [
+      28,
+      34,
+      40
+    ],
+    "tabletMainPaddingPx": 22,
+    "mobileMainPaddingPx": 16,
+    "cardPaddingPx": 18,
+    "cardMobilePaddingPx": 13,
+    "cardRadiusPx": 12,
+    "controlRadiusPx": 8,
+    "borderPx": 1,
+    "gridGapPx": 14,
+    "sectionGapPx": 20,
+    "rowPaddingPx": 10,
+    "actionGapPx": 8,
+    "headerGapPx": 16,
+    "noticePaddingPx": [
+      12,
+      15
+    ],
+    "noticeLeftBorderPx": 3,
+    "kpiColumns": [
+      4,
+      2,
+      2
+    ],
+    "providerColumns": [
+      3,
+      1,
+      1
+    ],
+    "modeColumns": [
+      5,
+      3,
+      2
+    ],
+    "splitDesktop": "1.15fr 1fr",
+    "splitNarrow": "1fr",
+    "chatInspectorPx": [
+      300,
+      360
+    ],
+    "chatThreadMinSuggestedPx": 600
+  },
+  "notes": "Dark from reference CSS; light original plus provisional matching semantic variants, both require contrast audit. Inspector threshold is proposed; verify layout. Token colors are not runtime status."
+}

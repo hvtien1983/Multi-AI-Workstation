@@ -1,0 +1,66 @@
+/* NavMenu Component Styles */
+
+/* NavLink Active State - Blazor adds 'active' class automatically */
+.nav-link.active {
+    background-color: var(--color-nav-active-fill);
+    border: var(--border-width) solid var(--color-border-nav-active);
+    color: var(--color-text-nav-active);
+}
+
+.nav-link.active:hover {
+    background-color: var(--color-nav-active-fill);
+    color: var(--color-text-nav-active);
+}
+
+.nav-link.active .nav-icon {
+    color: var(--color-text-nav-active);
+}
+
+/* Collapsed Sidebar State */
+:host-context(.sidebar.collapsed) .nav-text {
+    display: none;
+}
+
+:host-context(.sidebar.collapsed) .nav-section-label {
+    display: none;
+}
+
+:host-context(.sidebar.collapsed) .nav-link {
+    justify-content: center;
+    padding: var(--spacing-4);
+}
+
+:host-context(.sidebar.collapsed) .nav-link:hover .nav-text,
+:host-context(.sidebar.collapsed) .nav-link:focus-visible .nav-text {
+    display: none;
+}
+
+/* Development Tools Section */
+.dev-section {
+    border-top: var(--border-width) solid var(--color-border-subtle);
+    padding-top: var(--spacing-13);
+    margin-top: var(--spacing-13);
+}
+
+.nav-section-label {
+    display: block;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-text-secondary);
+    margin: 0 0 var(--spacing-4) var(--spacing-3);
+}
+
+/* Focus visible for keyboard navigation */
+.nav-link:focus-visible {
+    outline: var(--focus-outline) solid var(--color-action-accent);
+    outline-offset: var(--focus-offset);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    .nav-link {
+        transition: none;
+    }
+}
