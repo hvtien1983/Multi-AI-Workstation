@@ -54,7 +54,10 @@ try {
         Set-Content -LiteralPath $sample -Value $record -Encoding utf8NoBOM
         Assert-Check ((Get-Content -LiteralPath $sample) -ceq $record) 'Operating account cannot read/write'
     } finally {
-        Set-Acl -LiteralPath $aclPath -AclObject $original
+        # Restore the DACL only: writing the full descriptor needs SeSecurityPrivilege.
+        $restore = [Security.AccessControl.DirectorySecurity]::new()
+        $restore.SetSecurityDescriptorSddlForm($original.GetSecurityDescriptorSddlForm('Access'), 'Access')
+        [IO.FileSystemAclExtensions]::SetAccessControl([IO.DirectoryInfo]::new($aclPath), $restore)
     }
     $restored = Get-Acl -LiteralPath $aclPath
     Assert-Check ($restored.GetSecurityDescriptorSddlForm('Access') -ceq $original.GetSecurityDescriptorSddlForm('Access')) 'Fixture DACL restore differs'

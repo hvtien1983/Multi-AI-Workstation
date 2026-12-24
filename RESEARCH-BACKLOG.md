@@ -1,0 +1,34 @@
+# Multi-AI Workstation — Research Backlog
+
+Tiếp nhận ngày 07/12/2026 tại HEAD cục bộ `59aef77` trên `main`. Nguồn là [RESEARCH-AGENT-MODEL-EXPANSION.md](https://docs.google.com/document/d/1ozRsQW34YX_7voFodOdUK25j1JkiISJR/edit). Các mục dưới đây là đề xuất nghiên cứu chờ xem xét. Mã của báo cáo là mã đề xuất.
+
+## Đối chiếu baseline
+
+- **VERIFIED tại checkout.** [AGENTS.md](AGENTS.md) và [README.md](README.md) quy định FAST chạy trực tiếp bằng Codex. Bridge và Council có ba provider cố định: Copilot, Kilo, Antigravity. Council gửi cùng một đề bài lần lượt cho các provider và Codex đối chiếu các ý kiến. Các mode CONSULT, RESEARCH và AUDIT đã có chỉ dẫn riêng. Checkout hiện có cả hủy Council theo TaskId và bàn giao qua Drive. Các registry, Task Router và tuyến local trong báo cáo là đề xuất.
+- **VERIFIED theo hồ sơ nghiệm thu.** [CONTEXT.md](CONTEXT.md) và [SUMMARY.md](SUMMARY.md) mô tả các mốc nghiệm thu cục bộ, gồm COST-02 và BUG-004, cùng lượt Android đạt với Antigravity và Kilo. HEAD `59aef77` mới hơn mốc HARDENING-003 trong SUMMARY và bổ sung quy trình bàn giao. Copilot trong Android Council, cô lập provider thật (SEC-03), tự xác minh hạn mức và nghiệm thu toàn bộ MVP vẫn còn mở. Lượt tiếp nhận dùng đối chiếu tài liệu và mã, không chạy lại provider.
+- **Tương thích có điều kiện.** Giữ `PUBLIC`/`SYNTHETIC` cho Bridge/Council, chặn `UNKNOWN`, dùng bằng chứng preflight còn hiệu lực do Owner xác nhận và giữ chi thêm ở 0 USD. ASK/SKIP chặn khởi chạy. Mọi đề xuất xử lý dữ liệu khác bằng local cần quyết định chính sách riêng sau khi xác minh cô lập. Ví dụ FAST qua Agent và ví dụ `maxOutputWords` trong báo cáo cần quy về FAST qua Codex và `OutputConstraints.MaxWords` của baseline.
+
+## Thành phần có thể tái sử dụng
+
+| Thành phần | Cách tái sử dụng khi nghiên cứu |
+| --- | --- |
+| [Bridge](Invoke-WorkstationAgent.ps1), [Council](Invoke-WorkstationCouncil.ps1) và [skill](skills/multi-ai-orchestrator/SKILL.md) | Dùng mẫu prompt theo mode, định dạng phản hồi và luồng Codex đối chiếu. Thử phân vai bằng tài liệu hoặc Skill trước. Council tiếp tục dùng cùng đề bài khi cần ý kiến độc lập. |
+| [Data policy](WorkstationDataPolicy.ps1) và [preflight](WorkstationProviderPreflight.ps1) | Dùng lại quyết định phân loại, kiểm bằng chứng và ALLOW/ASK/SKIP. Cần đặc tả chứng cứ riêng cho từng tuyến mới. |
+| [Process](WorkstationProcess.ps1), [Job Object](WorkstationProcessJob.cs) và [Task control](WorkstationTaskControl.ps1) | Dùng lại cho tiến trình CLI phù hợp. Nếu chọn REST loopback với server chạy riêng, xác minh hủy request có dừng suy luận và giải phóng tài nguyên. |
+| [Output constraints](WorkstationOutputConstraints.ps1), [JSONL reader](Read-WorkstationJournal.ps1) và [bộ thử](tests/) | Giữ giới hạn từ, UTF-8, trạng thái thực thi/kiểm tra/nghiệm thu và nhật ký chỉ metadata. Dùng fixture CLI để kiểm hồi quy trước khi cân nhắc lượt thử thật. |
+| [Handoff](Invoke-WorkstationHandoff.ps1) | Dùng quy trình yêu cầu, baseline, gói xác minh và quyết định Owner nếu một mục nghiên cứu được giao bằng TaskId chính thức. |
+
+## Việc nghiên cứu theo ưu tiên
+
+| Ưu tiên | Đề xuất | Bằng chứng và tiêu chí để ra quyết định |
+| --- | --- | --- |
+| P0 | **Duy trì Copilot Free sau khi Pro hết hạn.** Ghi nhận định hướng không gia hạn Pro. | GitHub công bố Free có CLI, AI Credits giới hạn và chỉ chọn model tự động. Bridge hiện yêu cầu `PRO_ACTIVE`, ghim `claude-haiku-4.5` và chính sách MVP chưa nhận tuyến Auto. Sau khi Owner chuyển gói, đối chiếu quyền CLI headless, tài khoản, model hiệu lực, hạn mức/reset, chặn chi thêm và hành vi khi hết quota. Chỉ xem xét chuyển tuyến sau khi có bằng chứng và duyệt thay đổi preflight. [GitHub Copilot plans](https://docs.github.com/en/copilot/get-started/plans) |
+| P0 | **Giữ các tuyến đã có và lập baseline hạn mức Codex.** | Đối chiếu quota của Antigravity/Gemini và Kilo Auto Free, gồm model chính/nền của Kilo, chính sách lưu dữ liệu và khả năng phát sinh phí. Dùng FAST khi thiếu bằng chứng. Định nghĩa phép đo Codex-only trên tác vụ mẫu đủ tiêu chí nghiệm thu để làm mốc so sánh. [Antigravity CLI](https://antigravity.google/docs/cli/headless/) · [Kilo Free](https://kilo.ai/docs/getting-started/using-kilo-for-free) |
+| P1 | **Kiểm kê Local AI chỉ đọc trước khi chọn model.** | Ghi CPU/RAM/GPU/VRAM, driver, đĩa trống và tải bình thường của PC. So sánh Qwen, DeepSeek, Gemma theo giấy phép từng model, bộ nhớ, cửa sổ ngữ cảnh và bài tóm tắt tiếng Việt. Ollama là ứng viên runtime đầu tiên nếu phần cứng phù hợp. Ở lượt thử được duyệt, xác minh loopback, chế độ local-only, mạng của tiến trình/công cụ phụ, tải máy, timeout và hủy. [Ollama Local FAQ](https://docs.ollama.com/faq) |
+| P1 | **Phân vai bằng Skill và đo thử A/B.** | Bắt đầu với Researcher, Reviewer và Technical Writer, mỗi tác vụ nhỏ giao một vai trò, mặc định chỉ đọc hoặc trả đề xuất. So sánh FAST với một Agent đủ điều kiện trên bài mẫu tương đương. Đo hạn mức Codex quan sát được trên mỗi tác vụ đạt, thời gian toàn trình, chất lượng, số lần sửa và số lượt gọi. Ghi độ phân giải khi hạn mức chỉ hiện số làm tròn. Mở rộng khi kết quả cho thấy lợi ích. |
+| P1 | **Khảo sát OpenCode sau khi có baseline local.** | Kiểm phiên bản, `opencode run`, tuyến Ollama, JSON/exit status, quyền tệp/lệnh, mạng, plugin/MCP và hủy. Bắt đầu với tác vụ trả văn bản hoặc patch mẫu. Chỉ cân nhắc Agent có quyền ghi sau khi có bằng chứng cô lập và phạm vi được Owner duyệt. [OpenCode CLI](https://opencode.ai/docs/cli/commands/) · [OpenCode providers](https://opencode.ai/docs/providers/) |
+| P2 | **Mở rộng danh mục miễn phí có chọn lọc.** | Khảo sát OpenRouter theo ID model/tuyến miễn phí, quota, fallback và lưu dữ liệu. Kiểm tra trùng model hoặc nguồn quota với tuyến sẵn có. Qwen Code là ứng viên Agent dùng local hoặc tuyến được duyệt. Qwen đã dừng quota OAuth miễn phí cũ ngày 15/04/2026. [OpenRouter free models](https://openrouter.ai/collections/free-models) · [Qwen Code terms](https://github.com/QwenLM/qwen-code/blob/main/docs/users/support/tos-privacy.md) |
+| P2 | **Đặc tả hợp đồng adapter tối thiểu.** | Sau khi có ứng viên đạt, mô tả cách bảo toàn TaskId, metadata tuyến, các trạng thái hiện hành, timeout/hủy, kiểm đầu ra và hồi quy. Tách khái niệm vai trò, model và provider trong tài liệu. Chỉ đề xuất registry thực thi hoặc router khi có nhiều tuyến đã kiểm chứng và có nhu cầu điều phối lặp lại. |
+| P3 | **Claude Code và thử nghiệm trên dự án thật.** | Khảo sát Claude Code khi có quyền dùng sẵn, tuyến 0 USD chi thêm và lợi ích riêng có thể đo. Pilot dự án thật cần kết quả bài mẫu, phạm vi dữ liệu/quyền do Owner duyệt và bằng chứng build/test/diff phù hợp. |
+
+Điều kiện trước mọi lượt thử mới là phạm vi do Owner duyệt, dữ liệu phù hợp và bằng chứng chi phí theo chính sách. Các kết quả Local AI, quyền và quota thực tế của Copilot Free, cùng mức tiết kiệm Codex vẫn cần đo trên máy và tài khoản vận hành.
