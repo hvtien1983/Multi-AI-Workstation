@@ -49,6 +49,7 @@ Kênh này tách bạch hoàn toàn với kênh tham vấn công khai/giả lậ
 - Tái sử dụng `WorkstationProcess.ps1` + `WorkstationProcessJob.cs` + `WorkstationTaskControl.ps1` để giới hạn thời gian (`-TimeoutSeconds`, mặc định 300 giây), hủy theo `-CancellationFile` hoặc `Stop-WorkstationCouncil.ps1 -TaskId <GUID>`, và ghi nhật ký metadata-only dưới `.workstation/tasks/<TaskId>.jsonl`.
 - Mặc định chạy với `-Sandbox read-only` để phân tích/đề xuất an toàn; chỉ truyền `-Sandbox workspace-write` (và `-Worktree` trên repo Git sạch khi cần cô lập thay đổi) khi tác vụ được phép ghi.
 - Tự động dò `codex.exe` từ `-CodexPath`, `PATH`, gói Microsoft Store `OpenAI.Codex` hoặc phần mở rộng VS Code OpenAI ChatGPT.
+- Sandbox của Codex không khởi chạy được PowerShell bản Microsoft Store. Executor bỏ các thư mục `WindowsApps` khỏi `PATH` của Codex. Trên PC vận hành, Codex khi đó chọn Windows PowerShell. Nếu mọi lệnh shell vẫn bị sandbox chặn, Executor trả `FAIL` với `Reason: SANDBOX_SHELL_BLOCKED`. `CommandsRun` và `CommandsBlocked` cho biết số lệnh đã chạy và bị chặn.
 
 ```powershell
 pwsh -NoProfile -File ./Invoke-WorkstationExecutor.ps1 `

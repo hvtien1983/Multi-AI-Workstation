@@ -12,6 +12,10 @@ Use **Claude Code** as the **Main Coordinator**: it plans, writes the main code 
 - **Kilo Auto Free:** Nghiên cứu và việc phụ. **Bắt buộc:** mọi dữ liệu gửi qua `Kilo Auto Free` chỉ được là `PUBLIC` hoặc `SYNTHETIC`, tuyệt đối không đẩy mã nguồn hay dữ liệu thật của dự án ra ngoài.
 - **Codex CLI (`Invoke-WorkstationExecutor.ps1`):** Review chéo thay đổi của Claude Code (`-Sandbox read-only`) và nhận việc khó (logic lõi, refactor lớn, migration khó; chỉ dùng `-Sandbox workspace-write` hoặc `-Worktree` khi được phép ghi) qua kênh thực thi nội bộ. Claude Code đọc repo mục tiêu trước để đóng gói `task_brief` hẹp nhất có thể (đúng file, đúng mục tiêu, đúng tiêu chí kiểm chứng) nhằm tiết kiệm hạn mức Codex. Kết quả của Codex là đề xuất, Claude Code kiểm chứng trước khi áp dụng.
 - **Tham vấn độc lập (`CONSULT`, `RESEARCH`, `AUDIT`, `COUNCIL`):** Dùng `Invoke-WorkstationAgent.ps1` và `Invoke-WorkstationCouncil.ps1` (Copilot, Kilo, Antigravity) trên dữ liệu `PUBLIC`/`SYNTHETIC` đã xác minh preflight 0 USD.
+  - **Antigravity (Gemini):** phản biện kiến trúc và tổng hợp tài liệu. Là góc nhìn khác hãng với Claude Code và Codex.
+  - **Kilo Auto Free:** nghiên cứu nhanh, ý kiến thứ hai và việc phụ.
+  - **Copilot:** dự bị. Rà soát ngắn hoặc câu hỏi về GitHub khi quota Pro còn hiệu lực. Bridge đang ghim model Claude Haiku nên ít độc lập với Claude Code.
+  - Khi gọi Council, truyền rõ `-Providers Antigravity,Kilo`, vì script mặc định dùng Copilot và Kilo. Chi tiết trong [OPERATING-GUIDE.md](OPERATING-GUIDE.md).
 
 ## Quy tắc vận hành hai kênh
 

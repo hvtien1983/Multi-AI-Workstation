@@ -44,7 +44,7 @@ for (let i = 0; i < args.length - 1; i++) {
 }
 const prompt = args[args.length - 1] === '-' ? fs.readFileSync(0, 'utf8') : (args[args.length - 1] || '');
 if (process.env.FAKE_CODEX_ARGS_OUT) {
-  fs.writeFileSync(process.env.FAKE_CODEX_ARGS_OUT, JSON.stringify({ args, prompt }), 'utf8');
+  fs.writeFileSync(process.env.FAKE_CODEX_ARGS_OUT, JSON.stringify({ args, prompt, path: process.env.PATH }), 'utf8');
 }
 if (process.env.FAKE_CODEX_STARTS) {
   fs.appendFileSync(process.env.FAKE_CODEX_STARTS, 'started\n', 'utf8');
@@ -63,7 +63,14 @@ if (mode === 'hang') {
 } else {
   const unicode = 'Đề xuất tiếng Việt, 日本語, 中文, 😀';
   process.stdout.write(JSON.stringify({ type: 'thread.started', thread_id: 'thread-fake-001' }) + '\n', 'utf8');
-  if (mode === 'jsonl-only') {
+  const command = (exit_code, status, aggregated_output) => process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', exit_code, status, aggregated_output } }) + '\n', 'utf8');
+  if (mode.startsWith('shell-')) {
+    command(-1, 'failed', 'Failed to create unified exec process: CreateProcessAsUserW failed: 5 (Access is denied.)');
+  }
+  if (mode === 'shell-partial') command(1, 'failed', 'ordinary command failure');
+  if (mode === 'shell-silent') {
+    // Blocked shell and no final message.
+  } else if (mode === 'jsonl-only') {
     process.stdout.write(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: unicode } }) + '\n', 'utf8');
   } else {
     if (outFile) fs.writeFileSync(outFile, unicode, 'utf8');
@@ -149,6 +156,29 @@ if (mode === 'hang') {
     $failResult = & $executor -TargetDirectory $targetRepo -Task 'Failure test' -CodexPath $fakeCodex | ConvertFrom-Json
     Assert-Check ($LASTEXITCODE -eq 1 -and $failResult.Status -eq 'FAIL' -and $failResult.ExecutionStatus -eq 'FAIL' -and $failResult.ExitCode -eq 7 -and $failResult.Error -eq 'Synthetic executor error') 'failure returns structured FAIL and exit 1'
     Assert-Check ((Get-Content -LiteralPath $failResult.LogPath -Raw) -notmatch 'Synthetic executor error') 'raw error omitted from JSONL'
+
+    # A run whose every shell command was refused by the sandbox is not a PASS.
+    $env:FAKE_CODEX_MODE = 'shell-blocked'
+    $shellResult = & $executor -TargetDirectory $targetRepo -Task 'Blocked shell test' -CodexPath $fakeCodex 2>$null | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 1 -and $shellResult.Status -eq 'FAIL' -and $shellResult.Reason -eq 'SANDBOX_SHELL_BLOCKED' -and $shellResult.CommandsBlocked -eq 1 -and $shellResult.Reply) 'blocked shell returns FAIL with its reason and keeps the reply'
+    $shellEvent = (& $reader -Path $shellResult.LogPath).Events[-1].Data
+    Assert-Check ($shellEvent.Reason -eq 'SANDBOX_SHELL_BLOCKED' -and (Get-Content -LiteralPath $shellResult.LogPath -Raw) -notmatch 'CreateProcess') 'journal records the reason without raw output'
+    $env:FAKE_CODEX_MODE = 'shell-silent'
+    $silentResult = & $executor -TargetDirectory $targetRepo -Task 'Blocked shell without reply' -CodexPath $fakeCodex 2>$null | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 1 -and $silentResult.Reason -eq 'SANDBOX_SHELL_BLOCKED' -and -not $silentResult.Reply) 'blocked shell keeps its reason when the reply is empty'
+    $env:FAKE_CODEX_MODE = 'shell-partial'
+    $partialResult = & $executor -TargetDirectory $targetRepo -Task 'Partly blocked shell test' -CodexPath $fakeCodex 2>$null | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 0 -and $partialResult.CommandsRun -eq 1 -and $partialResult.CommandsBlocked -eq 1) 'a command that ran and failed is not treated as a blocked shell'
+
+    # Store app folders are hidden from Codex; other PATH entries survive.
+    $savedPath = $env:PATH
+    try {
+        $env:FAKE_CODEX_MODE = 'normal'
+        $env:PATH = "$env:LOCALAPPDATA\Microsoft\WindowsApps;$env:LOCALAPPDATA\Microsoft\WindowsApps\Sample_1\;$env:ProgramFiles\WindowsApps\Sample;$extraDir;$savedPath"
+        $null = & $executor -TargetDirectory $targetRepo -Task 'PATH test' -CodexPath $fakeCodex 2>$null
+        $childPath = ([IO.File]::ReadAllText($env:FAKE_CODEX_ARGS_OUT) | ConvertFrom-Json).path -split ';'
+        Assert-Check (-not @($childPath -match '\\WindowsApps(\\|$)').Count -and $extraDir -in $childPath) "Store folders removed from Codex PATH: $($childPath -match 'WindowsApps')"
+    } finally { $env:PATH = $savedPath }
 
     # 6. Timeout containment reaps stub and child process
     $env:FAKE_CODEX_MODE = 'hang'

@@ -10,6 +10,8 @@ if ($Worker) {
         # The parent sends this line only after placing this process in its Windows job.
         $request = [Console]::ReadLine() | ConvertFrom-Json
         if (-not $request.FilePath) { throw 'Worker received no executable path.' }
+        # Store pwsh prepends its own folder to PATH at startup, so restore the caller's value here.
+        if ($request.Path) { $env:PATH = $request.Path }
         $arguments = @($request.Arguments)
         $arguments = [string[]]@($request.Arguments | ForEach-Object { [string]$_ })
         $extension = [IO.Path]::GetExtension($request.FilePath)
@@ -103,6 +105,7 @@ function Invoke-WorkstationProcess {
     }
     $payloadObject = @{ FilePath = $FilePath; Arguments = $Arguments }
     if ($stdinFile) { $payloadObject.StdinFilePath = $stdinFile }
+    if ($Environment.PATH) { $payloadObject.Path = $Environment.PATH }
     $payload = $payloadObject | ConvertTo-Json -Compress
     $encoding = [Text.UTF8Encoding]::new($false)
     $launch = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'))
