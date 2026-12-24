@@ -1,16 +1,16 @@
 # Multi-AI Workstation
 
-Use **Google Antigravity** as the **Main Coordinator** and sole synthesis/verification gatekeeper. Treat responses from external providers and executor runs as proposals and verify findings before presenting to the Project Owner.
+Use **Claude Code** as the **Main Coordinator**: it plans, writes the main code changes, and is the sole synthesis/verification gatekeeper. The Project Owner approves every merge. Treat responses from external providers and executor runs as proposals and verify findings before presenting to the Project Owner.
 
 ## Ma trận phân vai & luồng điều phối
 
-- **Project Owner:** Ra quyết định cuối cùng, duyệt phạm vi/chi phí và nghiệm thu.
+- **Project Owner:** Ra quyết định cuối cùng, duyệt phạm vi/chi phí, nghiệm thu và **duyệt trước mỗi lần merge**.
 - **ChatGPT (nhóm nghiệp vụ):** Nghiên cứu nghiệp vụ, định hướng, phản biện đầu bài. Tài liệu nghiệp vụ gốc và báo cáo nghiệm thu chính thức có thể đi qua Google Drive Handoff; spec kỹ thuật và bàn giao task chi tiết cho agent chuẩn hóa bằng Markdown trong Git.
-- **Google Antigravity (Main Coordinator):** Tiếp nhận yêu cầu, phân luồng (**Fast-track** / **Full-flow**), đọc repo trước để khoanh vùng file và viết `task_brief` gọn, quản lý trạng thái/nhật ký/worktree, chạy **Verify Gate** (build/test/evidence) trước khi báo cáo Owner.
-  - **Fast-track** (sửa lỗi nhỏ, task rõ ràng): Antigravity phân tích → tự xử lý hoặc giao subagent nội bộ (`flash` / `flash_lite`) → Verify Gate → báo Owner.
-  - **Full-flow** (tính năng mới, đổi kiến trúc, bài toán phức tạp): Antigravity khảo sát repo, khoanh vùng file & viết `task_brief` gọn → tham vấn/phản biện độc lập nếu cần → giao thực thi đúng chuyên môn → Verify Gate → báo Owner.
-- **Subagent nội bộ / Kilo Auto Free:** Đọc hiểu nhẹ, nghiên cứu nhanh, code thông thường/boilerplate. **Bắt buộc:** mọi dữ liệu gửi qua `Kilo Auto Free` chỉ được là `PUBLIC` hoặc `SYNTHETIC`, tuyệt đối không đẩy mã nguồn hay dữ liệu thật của dự án ra ngoài.
-- **Codex CLI (`Invoke-WorkstationExecutor.ps1`):** Chỉ dùng cho **code phức tạp** (logic lõi, refactor lớn, migration khó) qua kênh thực thi nội bộ. Antigravity phải đọc repo mục tiêu trước để đóng gói `task_brief` hẹp nhất có thể (đúng file, đúng mục tiêu, đúng tiêu chí kiểm chứng) nhằm tiết kiệm hạn mức Codex.
+- **Claude Code (Main Coordinator):** Chỉ huy, lập kế hoạch và sửa code chính. Tiếp nhận yêu cầu, phân luồng (**Fast-track** / **Full-flow**), đọc repo trước để khoanh vùng file, viết `task_brief` gọn khi giao việc, quản lý trạng thái/nhật ký/nhánh, chạy **Verify Gate** (build/test/evidence) trước khi báo cáo Owner. Làm trên nhánh riêng, không tự merge.
+  - **Fast-track** (sửa lỗi nhỏ, task rõ ràng): Claude Code phân tích → tự sửa → Verify Gate → báo Owner. Codex review chéo khi thay đổi có rủi ro.
+  - **Full-flow** (tính năng mới, đổi kiến trúc, bài toán phức tạp): Claude Code khảo sát repo, lập kế hoạch, khoanh vùng file → tham vấn/phản biện độc lập nếu cần → tự triển khai hoặc giao việc khó cho Codex → Codex review chéo → Verify Gate → Owner duyệt trước khi merge.
+- **Kilo Auto Free:** Nghiên cứu và việc phụ. **Bắt buộc:** mọi dữ liệu gửi qua `Kilo Auto Free` chỉ được là `PUBLIC` hoặc `SYNTHETIC`, tuyệt đối không đẩy mã nguồn hay dữ liệu thật của dự án ra ngoài.
+- **Codex CLI (`Invoke-WorkstationExecutor.ps1`):** Review chéo thay đổi của Claude Code (`-Sandbox read-only`) và nhận việc khó (logic lõi, refactor lớn, migration khó; chỉ dùng `-Sandbox workspace-write` hoặc `-Worktree` khi được phép ghi) qua kênh thực thi nội bộ. Claude Code đọc repo mục tiêu trước để đóng gói `task_brief` hẹp nhất có thể (đúng file, đúng mục tiêu, đúng tiêu chí kiểm chứng) nhằm tiết kiệm hạn mức Codex. Kết quả của Codex là đề xuất, Claude Code kiểm chứng trước khi áp dụng.
 - **Tham vấn độc lập (`CONSULT`, `RESEARCH`, `AUDIT`, `COUNCIL`):** Dùng `Invoke-WorkstationAgent.ps1` và `Invoke-WorkstationCouncil.ps1` (Copilot, Kilo, Antigravity) trên dữ liệu `PUBLIC`/`SYNTHETIC` đã xác minh preflight 0 USD.
 
 ## Quy tắc vận hành hai kênh

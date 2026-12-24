@@ -1,4 +1,15 @@
-# Multi-AI Workstation — Trạng thái ngày 06/12/2026
+# Multi-AI Workstation — Trạng thái
+
+## Cập nhật ngày 25/12/2026
+
+- `main` ở `d03b5eb`, đã gộp kênh Executor và luồng MAIW R1 có giám sát (PR 1).
+- Owner chốt phân vai: Claude Code chỉ huy, lập kế hoạch và sửa code chính. Codex review chéo và nhận việc khó. Kilo Auto Free nghiên cứu và làm việc phụ với dữ liệu `PUBLIC`/`SYNTHETIC`. Owner duyệt trước khi merge.
+- `Test-JournalSecurity.ps1` từng lỗi ở phiên không có quyền quản trị, vì bước khôi phục ACL cần `SeSecurityPrivilege`. Test nay chỉ khôi phục phần quyền truy cập (DACL).
+- Dashboard Blazor ở nhánh `dashboard-shell`, chưa gộp vào `main`. Trang Chat mới là khung giữ chỗ.
+- Trên PC này, lượt Codex `read-only` ngày 25/12 không mở được terminal (`Access is denied`) nên không tự đọc repo, dù Executor vẫn báo `PASS`. Lượt review sau đó đạt khi đưa diff vào `task_brief`. Nguyên nhân chưa xác định.
+- Toàn bộ MVP, SEC-03 và LOG-03 vẫn chưa nghiệm thu đầy đủ.
+
+Các phần dưới đây là hồ sơ ngày 06/12/2026, giữ nguyên theo phân vai lúc đó.
 
 Mốc mã nguồn chia sẻ là commit [`904d4c3`](https://github.com/hvtien1983/Multi-AI-Workstation/commit/904d4c3). Baseline cục bộ là e3ff987 (HARDENING-003). Project Owner đã nghiệm thu HARDENING-003 ở mức Local Acceptance.
 
@@ -44,4 +55,4 @@ Bridge và Council dùng cùng `OutputConstraints` để tạo prompt và nghi�
 
 ## Hướng làm tiếp
 
-Dùng mức Workstation hiện tại vào các tác vụ thật. Chỉ ưu tiên nâng skill hoặc thêm tự động hóa khi gặp vấn đề lặp lại có thể mô tả và kiểm thử. Phòng nghiên cứu có thể rà lại tiêu chí MVP, tổng hợp các vướng mắc theo mức ưu tiên và chuyển đề bài cụ thể cho Codex.
+Dùng mức Workstation hiện tại vào các tác vụ thật. Chỉ ưu tiên nâng skill hoặc thêm tự động hóa khi gặp vấn đề lặp lại có thể mô tả và kiểm thử. Phòng nghiên cứu có thể rà lại tiêu chí MVP, tổng hợp các vướng mắc theo mức ưu tiên và chuyển đề bài cụ thể cho Claude Code.

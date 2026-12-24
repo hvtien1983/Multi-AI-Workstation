@@ -2,24 +2,24 @@
 
 ## Mục tiêu
 
-Dùng **Google Antigravity** làm **Điều phối viên chính (Main Coordinator)** trên Windows để điều phối nhiều AI theo đúng chuyên môn cho nghiên cứu, lập phương án, triển khai và nghiệm thu, đồng thời bảo toàn hạn mức Codex cho các tác vụ code phức tạp và giữ chi phí phát sinh ở 0 đồng.
+Dùng **Claude Code** làm **Điều phối viên chính (Main Coordinator)** trên Windows để điều phối nhiều AI theo đúng chuyên môn cho nghiên cứu, lập phương án, triển khai và nghiệm thu, đồng thời bảo toàn hạn mức Codex cho review chéo và việc khó và giữ chi phí phát sinh ở 0 đồng.
 
 ## Vai trò
 
 | Vai trò | Trách nhiệm |
 | --- | --- |
-| Chủ dự án (Project Owner) | Đặt mục tiêu, ưu tiên, duyệt phạm vi/chi phí và nghiệm thu cuối cùng. |
+| Chủ dự án (Project Owner) | Đặt mục tiêu, ưu tiên, duyệt phạm vi/chi phí, duyệt trước mỗi lần merge và nghiệm thu cuối cùng. |
 | ChatGPT (nhóm nghiệp vụ / nghiên cứu) | Nghiên cứu nghiệp vụ, định hướng, phản biện đầu bài. Tài liệu nghiệp vụ gốc và báo cáo nghiệm thu chính thức có thể đi qua Google Drive Handoff; spec kỹ thuật và bàn giao task cho agent chuẩn hóa bằng Markdown trong Git. |
-| Google Antigravity (Điều phối viên chính) | Phân luồng **Fast-track** / **Full-flow**, đọc repo trước để khoanh vùng file & viết `task_brief` gọn, quản lý trạng thái/worktree, điều phối kênh tham vấn và kênh thực thi, chạy **Verify Gate** và tổng hợp trình Owner. |
-| Subagent nội bộ / Kilo Auto Free | Đọc hiểu nhẹ, nghiên cứu nhanh, boilerplate/code thông thường. **Kilo Auto Free** chỉ nhận dữ liệu `PUBLIC` hoặc `SYNTHETIC`. |
-| Codex CLI (Executor code phức tạp) | Chỉ chạy qua kênh thực thi nội bộ (`Invoke-WorkstationExecutor.ps1`) cho logic lõi, refactor lớn, migration khó sau khi Antigravity đã khoanh vùng ngữ cảnh hẹp nhất. |
-| Nhóm tham vấn (`Copilot`, `Kilo`, `Gemini` / Council) | Cung cấp ý kiến độc lập trên dữ liệu `PUBLIC`/`SYNTHETIC` qua `WorkstationDataPolicy.ps1` và `WorkstationProviderPreflight.ps1`. Antigravity đối chiếu trước khi áp dụng. |
+| Claude Code (Điều phối viên chính) | Chỉ huy, lập kế hoạch, sửa code chính. Phân luồng **Fast-track** / **Full-flow**, đọc repo trước để khoanh vùng file, viết `task_brief` khi giao việc, quản lý trạng thái/nhánh, điều phối kênh tham vấn và kênh thực thi, chạy **Verify Gate** và tổng hợp trình Owner. |
+| Kilo Auto Free | Nghiên cứu và việc phụ, chỉ nhận dữ liệu `PUBLIC` hoặc `SYNTHETIC`. |
+| Codex CLI (Review chéo, việc khó) | Review chéo thay đổi của Claude Code và nhận logic lõi, refactor lớn, migration khó qua kênh thực thi nội bộ (`Invoke-WorkstationExecutor.ps1`), sau khi Claude Code đã khoanh vùng ngữ cảnh hẹp nhất. |
+| Nhóm tham vấn (`Copilot`, `Kilo`, `Gemini` / Council) | Cung cấp ý kiến độc lập trên dữ liệu `PUBLIC`/`SYNTHETIC` qua `WorkstationDataPolicy.ps1` và `WorkstationProviderPreflight.ps1`. Claude Code đối chiếu trước khi áp dụng. |
 
 ## Cách làm việc
 
 - **Hai luồng điều phối:**
-  - **Fast-track** (sửa lỗi nhỏ, task rõ phạm vi): Antigravity phân tích → tự xử lý hoặc giao subagent nội bộ (`flash` / `flash_lite`) → Verify Gate → báo Owner.
-  - **Full-flow** (feature mới, đổi kiến trúc, bài toán phức tạp): Antigravity khảo sát repo, khoanh vùng file & viết `task_brief` gọn → tham vấn Council (nếu cần, trên bài toán giả lập/công khai) → giao thực thi đúng chuyên môn (Codex CLI cho code phức tạp) → Verify Gate → báo Owner.
+  - **Fast-track** (sửa lỗi nhỏ, task rõ phạm vi): Claude Code phân tích → tự sửa → Verify Gate → báo Owner.
+  - **Full-flow** (feature mới, đổi kiến trúc, bài toán phức tạp): Claude Code khảo sát repo, lập kế hoạch, khoanh vùng file → tham vấn Council (nếu cần, trên bài toán giả lập/công khai) → tự triển khai hoặc giao việc khó cho Codex CLI → Codex review chéo → Verify Gate → Owner duyệt trước khi merge.
 - **Tách bạch 2 kênh thực thi:**
   - *Kênh tham vấn công khai/giả lập* (`Invoke-WorkstationAgent.ps1`, `Invoke-WorkstationCouncil.ps1`): `CONSULT`, `RESEARCH`, `AUDIT`, `COUNCIL` — chỉ gửi `PUBLIC` hoặc `SYNTHETIC`, có preflight 0 USD, `OutputConstraints`, nhật ký JSONL metadata-only.
   - *Kênh thực thi code nội bộ* (`Invoke-WorkstationExecutor.ps1`): chạy `codex exec` cục bộ trong thư mục/worktree đích (`-TargetDirectory`, `-Worktree`, `-Sandbox`), không đẩy mã nguồn dự án sang API công khai/miễn phí bên thứ ba.
@@ -44,6 +44,6 @@ Project Owner đã nghiệm thu cục bộ preflight bắt buộc và ngân sác
 
 ## Hướng nghiên cứu dài hạn
 
-Ưu tiên nghiên cứu Local AI, tuyến model miễn phí và phân công theo chuyên môn để giảm hạn mức Codex tiêu hao trên mỗi tác vụ đạt nghiệm thu. Vai trò Agent mô tả công việc, quyền và tiêu chí đầu ra. Provider và model là lựa chọn thực thi phải qua chính sách dữ liệu và preflight. Codex giữ vai trò điều phối, kiểm chứng và nghiệm thu.
+Ưu tiên nghiên cứu Local AI, tuyến model miễn phí và phân công theo chuyên môn để giảm hạn mức Codex tiêu hao trên mỗi tác vụ đạt nghiệm thu. Vai trò Agent mô tả công việc, quyền và tiêu chí đầu ra. Provider và model là lựa chọn thực thi phải qua chính sách dữ liệu và preflight. Claude Code giữ vai trò điều phối và kiểm chứng, Codex review chéo và nhận việc khó, Owner nghiệm thu.
 
 Định hướng của Owner là không tiếp tục gia hạn GitHub Copilot Pro. Khả năng duy trì CLI với Copilot Free cần xác minh sau khi chuyển gói. Theo dõi mức ưu tiên, bằng chứng và tiêu chí kiểm chứng trong [Research Backlog](RESEARCH-BACKLOG.md).

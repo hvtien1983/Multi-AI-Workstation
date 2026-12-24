@@ -7,9 +7,10 @@ Mục tiêu là có nhiều task đạt nghiệm thu trong ngân sách Owner duy
 | Việc cần làm | Tuyến phù hợp |
 |---|---|
 | Tìm file, lấy diff, chạy build/test, trích lỗi đã biết | PowerShell, Git, ripgrep hoặc test runner. |
-| Khoanh vùng, viết brief, tổng hợp Verify Gate | Coordinator trong đội hình của project. Đội hình hiện hành dùng Antigravity. |
+| Khoanh vùng, viết brief, tổng hợp Verify Gate | Coordinator trong đội hình của project. Đội hình hiện hành dùng Claude Code. |
 | Xin ý kiến độc lập trên dữ liệu PUBLIC hoặc SYNTHETIC | Một agent đủ năng lực qua Bridge. Ưu tiên Kilo Auto Free khi phù hợp và preflight cho phép. Copilot dùng quota đi kèm Pro khi quyền, model và số dư đã được xác minh. |
-| Lỗi phức tạp, logic lõi, migration, rủi ro dữ liệu | Executor đã được phép. Có thể giao thẳng cho Codex với brief hẹp và tiêu chí kiểm chứng. |
+| Lỗi phức tạp, logic lõi, migration, rủi ro dữ liệu | Claude Code tự làm hoặc giao Codex với brief hẹp và tiêu chí kiểm chứng. |
+| Review chéo trước khi trình Owner duyệt merge (bắt buộc với Full-flow, tùy rủi ro với Fast-track) | Codex qua kênh thực thi nội bộ, `-Sandbox read-only`. |
 
 Ghi quyết định trong brief theo mẫu sau. Việc ghi quyết định chỉ để tư vấn và không khởi động agent.
 
