@@ -10,7 +10,7 @@ public abstract class ThemeAwareComponent : ComponentBase, IDisposable
 
     protected override void OnInitialized() => Themes.OnThemeChanged += Refresh;
 
-    public void Dispose() => Themes.OnThemeChanged -= Refresh;
+    public virtual void Dispose() => Themes.OnThemeChanged -= Refresh;
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
 }

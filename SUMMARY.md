@@ -5,7 +5,7 @@
 - `main` ở `d03b5eb`, đã gộp kênh Executor và luồng MAIW R1 có giám sát (PR 1).
 - Owner chốt phân vai: Claude Code chỉ huy, lập kế hoạch và sửa code chính. Codex review chéo và nhận việc khó. Kilo Auto Free nghiên cứu và làm việc phụ với dữ liệu `PUBLIC`/`SYNTHETIC`. Owner duyệt trước khi merge.
 - `Test-JournalSecurity.ps1` từng lỗi ở phiên không có quyền quản trị, vì bước khôi phục ACL cần `SeSecurityPrivilege`. Test nay chỉ khôi phục phần quyền truy cập (DACL).
-- Dashboard Blazor nằm ở `Dashboard/`. Khung giao diện, menu và theme chạy được. Các trang còn lại là khung giữ chỗ, chưa nối với lõi.
+- Dashboard Blazor nằm ở `Dashboard/`. Khung giao diện, menu và theme chạy được. Trang Overview đọc trạng thái tác vụ từ nhật ký cục bộ, chỉ đọc. Các trang còn lại là khung giữ chỗ, chưa nối với lõi.
 - Khi đưa Dashboard vào, đã sửa các lỗi mà báo cáo UI-002-FIX-001 ghi là đạt: `BbPortalHost` không hoạt động (cảnh báo RZ10012 là lỗi thật), menu không đổi khi đổi kích thước cửa sổ, menu không ẩn và nền mờ không hiện ở cỡ máy tính bảng, và nhãn theme sai lúc mở trang.
 - Đã sửa lỗi Codex không mở được terminal: sandbox từ chối PowerShell bản Microsoft Store (`CreateProcessAsUserW failed: 5`). Executor nay để Codex dùng Windows PowerShell và trả `FAIL` khi mọi lệnh shell bị chặn, thay vì báo `PASS`.
 - Toàn bộ MVP, SEC-03 và LOG-03 vẫn chưa nghiệm thu đầy đủ.

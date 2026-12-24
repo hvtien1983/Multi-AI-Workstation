@@ -1,6 +1,6 @@
 # Baseline Workstation Core
 
-> Cập nhật 25/12/2026: Dashboard được đưa lên `main` tại `ac9043e`, giữ nguyên phần lõi của `main`. Giao diện vẫn là prototype, chưa nối với lõi. Bảng dưới là hồ sơ lúc thiết kế.
+> Cập nhật 25/12/2026: Dashboard được đưa lên `main` tại `ac9043e`, giữ nguyên phần lõi của `main`. Giao diện vẫn là prototype. Phần duy nhất nối với lõi là danh sách tác vụ ở Overview, đọc nhật ký JSONL và lease mà không ghi gì. Bảng dưới là hồ sơ lúc thiết kế.
 
 | Mục | Giá trị |
 |---|---|

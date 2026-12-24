@@ -10,6 +10,8 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddBlazorBlueprintComponents();
 builder.Services.AddScoped<Workstation.Dashboard.Services.ThemeService>();
+builder.Services.AddSingleton(new TaskJournalReader(builder.Configuration["Workstation:Root"]
+    ?? Path.GetFullPath("..", builder.Environment.ContentRootPath)));
 
 var app = builder.Build();
 

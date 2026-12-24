@@ -1,12 +1,12 @@
 # Multi-AI Workstation Dashboard
 
-Prototype Blazor chạy cục bộ, chưa hiển thị dữ liệu thật. Cần .NET SDK 10 trở lên. Từ thư mục gốc của repo:
+Prototype Blazor chạy cục bộ. Trang Overview đọc trạng thái tác vụ thật từ nhật ký `.workstation/tasks` của repo, chỉ đọc và chỉ hiển thị metadata. Các phần còn lại vẫn là dữ liệu mẫu. Cần .NET SDK 10 trở lên. Từ thư mục gốc của repo:
 
 ```powershell
 dotnet run --project Dashboard --launch-profile http
 ```
 
-Mở `http://localhost:5078`.
+Mở `http://localhost:5078`. Nếu Workstation nằm ở thư mục khác, đặt cấu hình `Workstation:Root` trỏ tới thư mục đó.
 
 Mở thư mục này bằng **File → Open Folder** trong VS Code hoặc chạy `code .\Dashboard` từ repo cha. Dùng [AGENTS.md](AGENTS.md) để vào ngữ cảnh, [README-DESIGN.md](README-DESIGN.md) để vào bộ thiết kế, [SETUP-REPORT.md](SETUP-REPORT.md) để xem kết quả chuẩn bị.
 

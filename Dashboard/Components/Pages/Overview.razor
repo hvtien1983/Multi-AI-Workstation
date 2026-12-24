@@ -2,7 +2,9 @@
 @page "/overview"
 @rendermode InteractiveServer
 @inherits ThemeAwareComponent
+@using Workstation.Dashboard.Services
 @inject Workstation.Dashboard.Services.ThemeService ThemeService
+@inject TaskJournalReader Journal
 
 <div class="page-container">
     <header class="page-header">
@@ -24,7 +26,7 @@
                 <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
             </svg>
             <div class="notice-text">
-                <strong>Prototype Notice:</strong> This is a synthetic dashboard using design system tokens. No live data or Core integration.
+                <strong>Prototype Notice:</strong> Task status is read from this computer's Workstation journals. Everything else on this dashboard is still placeholder data.
             </div>
         </div>
     </section>
@@ -33,11 +35,11 @@
         <article class="card metric-card">
             <div class="metric-header">
                 <span class="metric-label">Active Tasks</span>
-                <span class="metric-badge" style="background: var(--color-status-info); color: var(--color-action-primary-text);">SYNTHETIC</span>
+                <span class="metric-badge badge" style="background: var(--color-surface-input); color: var(--color-text-secondary);">LOCAL</span>
             </div>
-            <div class="metric-value kpi">—</div>
+            <div class="metric-value kpi">@(HasTasks ? tasks!.Tasks.Count(t => t.State == "RUNNING").ToString() : "—")</div>
             <div class="metric-footer">
-                <span class="caption">No live task data</span>
+                <span class="caption">@(HasTasks ? $"{tasks!.Total} tasks in the journal" : tasks is null ? "Loading…" : "No task journal")</span>
             </div>
         </article>
 
@@ -75,6 +77,63 @@
         </article>
     </div>
 
+    <section class="card task-card" aria-labelledby="recent-tasks-heading">
+        <div class="metric-header">
+            <h2 id="recent-tasks-heading" class="eyebrow">Recent Tasks</h2>
+            @if (tasks is not null)
+            {
+                <span class="caption">Read at @tasks.ReadAt.ToLocalTime().ToString("HH:mm:ss")</span>
+            }
+        </div>
+        @if (tasks is null)
+        {
+            <p class="caption">Loading tasks…</p>
+        }
+        else if (tasks.Error is not null)
+        {
+            <p role="alert">@tasks.Error</p>
+        }
+        else if (tasks.Tasks.Count == 0)
+        {
+            <p class="caption">@(tasks.JournalFound ? "No tasks recorded yet." : "No task journal on this computer yet. It is created by the first Council or Executor run.")</p>
+        }
+        else
+        {
+            <div class="task-table-wrap" tabindex="0" role="region" aria-labelledby="recent-tasks-heading">
+                <table class="task-table">
+                    <thead>
+                        <tr><th scope="col">Execution</th><th scope="col">Acceptance</th><th scope="col">Type</th><th scope="col">Agents</th><th scope="col">Started</th><th scope="col">Duration</th><th scope="col">Task</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var task in tasks.Tasks.Take(ShownTasks))
+                        {
+                            var (label, color) = Describe(task.State);
+                            <tr @key="task.TaskId">
+                                <td>
+                                    <span class="task-state"><span class="task-dot" style="background: var(--color-status-@color);" aria-hidden="true"></span>@label</span>
+                                    @if (task.Reason is not null)
+                                    {
+                                        <div class="caption">@task.Reason</div>
+                                    }
+                                </td>
+                                <td>@task.Acceptance</td>
+                                <td>@task.Kind</td>
+                                <td>@task.Agents</td>
+                                <td>@(task.StartedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                                <td>@Duration(task)</td>
+                                <td><code title="@task.TaskId">@task.TaskId[..8]</code></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (tasks.Total > ShownTasks)
+            {
+                <p class="caption">Showing the latest @ShownTasks of @tasks.Total tasks.</p>
+            }
+        }
+    </section>
+
     <div class="content-grid">
         <section class="card" aria-labelledby="quick-actions-heading">
             <h2 id="quick-actions-heading" class="eyebrow">Quick Actions</h2>
@@ -102,10 +161,10 @@
             <h2 id="system-status-heading" class="eyebrow">System Status</h2>
             <div class="status-list">
                 <div class="status-item">
-                    <div class="status-indicator" style="background: var(--color-status-danger);" aria-hidden="true"></div>
+                    <div class="status-indicator" style="background: var(--color-status-@(HasTasks ? "success" : "neutral"));" aria-hidden="true"></div>
                     <div class="status-info">
-                        <span class="status-name">Core Connection</span>
-                        <span class="caption status-desc">Disconnected — No live data</span>
+                        <span class="status-name">Task Journal</span>
+                        <span class="caption status-desc">@(HasTasks ? "Readable — View only" : tasks is null ? "Loading…" : "Not available")</span>
                     </div>
                 </div>
                 <div class="status-item">
@@ -135,5 +194,55 @@
 </div>
 
 @code {
-    // Overview placeholder - synthetic data only
+    private const int ShownTasks = 10;
+
+    private readonly CancellationTokenSource stop = new();
+    private TaskSnapshot? tasks;
+
+    private bool HasTasks => tasks is { JournalFound: true, Error: null };
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _ = RefreshTasksAsync();
+    }
+
+    private async Task RefreshTasksAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            do
+            {
+                tasks = await Task.Run(Journal.Read, stop.Token);
+                await InvokeAsync(StateHasChanged);
+            }
+            while (await timer.WaitForNextTickAsync(stop.Token));
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    public override void Dispose()
+    {
+        stop.Cancel();
+        base.Dispose();
+    }
+
+    private static (string Label, string Color) Describe(string state) => state switch
+    {
+        "RUNNING" => ("Running", "info"),
+        "PASS" => ("Completed", "success"),
+        "FAIL" => ("Failed", "danger"),
+        "TIMEOUT" => ("Timed out", "danger"),
+        "CANCELLED" => ("Cancelled", "neutral"),
+        "BLOCKED" => ("Blocked", "warning"),
+        "UNREADABLE" => ("Unreadable journal", "warning"),
+        _ => ("Unknown, no end record", "warning"),
+    };
+
+    private string Duration(TaskSummary task)
+    {
+        var end = task.State == "RUNNING" ? tasks!.ReadAt : task.EndedAt;
+        if (end - task.StartedAt is not { } time || time < TimeSpan.Zero) return "—";
+        return time.TotalMinutes < 1 ? $"{time.Seconds}s" : $"{(int)time.TotalMinutes}m {time.Seconds}s";
+    }
 }
