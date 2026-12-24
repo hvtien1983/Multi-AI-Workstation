@@ -12,6 +12,18 @@ Mục tiêu là có nhiều task đạt nghiệm thu trong ngân sách Owner duy
 | Lỗi phức tạp, logic lõi, migration, rủi ro dữ liệu | Claude Code tự làm hoặc giao Codex với brief hẹp và tiêu chí kiểm chứng. |
 | Review chéo trước khi trình Owner duyệt merge (bắt buộc với Full-flow, tùy rủi ro với Fast-track) | Codex qua kênh thực thi nội bộ, `-Sandbox read-only`. |
 
+### Vị trí trong nhóm tham vấn
+
+Phân công này dựa trên model và quota mà Bridge đang dùng, chưa có phép đo chất lượng riêng. Xem lại khi đổi model, đổi gói hoặc có kết quả so sánh.
+
+| Thành viên | Vị trí | Lý do | Mode phù hợp |
+|---|---|---|---|
+| Antigravity (Gemini qua `agy`) | Phản biện chính, tổng hợp tài liệu | Khác hãng với Claude Code và Codex nên ý kiến độc lập hơn. Dùng quota đi kèm. | `CONSULT`, `RESEARCH` |
+| Kilo Auto Free | Nghiên cứu nhanh, ý kiến thứ hai, việc phụ | Tuyến miễn phí. Model thay đổi theo thời điểm nên kết quả cần kiểm chứng kỹ hơn. | `RESEARCH`, `CONSULT` |
+| Copilot | Dự bị: rà soát ngắn, câu hỏi về GitHub | Bridge ghim `claude-haiku-4.5`, cùng họ với Claude Code nên ít độc lập. Owner không định gia hạn Pro, còn gói Free chỉ có chọn model tự động, chưa được preflight chấp nhận. | `AUDIT`, `CONSULT` |
+
+Antigravity và Gemini là cùng một tuyến trong Workstation. Khi cần Council, truyền rõ `-Providers Antigravity,Kilo` vì mặc định của script vẫn là Copilot và Kilo. Mọi lượt gọi vẫn chỉ nhận `PUBLIC`/`SYNTHETIC` và cần preflight `ALLOW`.
+
 Ghi quyết định trong brief theo mẫu sau. Việc ghi quyết định chỉ để tư vấn và không khởi động agent.
 
 - Project, workspace và phiên bản đội hình lúc nhận task.

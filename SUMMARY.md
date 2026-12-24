@@ -6,7 +6,7 @@
 - Owner chốt phân vai: Claude Code chỉ huy, lập kế hoạch và sửa code chính. Codex review chéo và nhận việc khó. Kilo Auto Free nghiên cứu và làm việc phụ với dữ liệu `PUBLIC`/`SYNTHETIC`. Owner duyệt trước khi merge.
 - `Test-JournalSecurity.ps1` từng lỗi ở phiên không có quyền quản trị, vì bước khôi phục ACL cần `SeSecurityPrivilege`. Test nay chỉ khôi phục phần quyền truy cập (DACL).
 - Dashboard Blazor ở nhánh `dashboard-shell`, chưa gộp vào `main`. Trang Chat mới là khung giữ chỗ.
-- Trên PC này, lượt Codex `read-only` ngày 25/12 không mở được terminal (`Access is denied`) nên không tự đọc repo, dù Executor vẫn báo `PASS`. Lượt review sau đó đạt khi đưa diff vào `task_brief`. Nguyên nhân chưa xác định.
+- Đã sửa lỗi Codex không mở được terminal: sandbox từ chối PowerShell bản Microsoft Store (`CreateProcessAsUserW failed: 5`). Executor nay để Codex dùng Windows PowerShell và trả `FAIL` khi mọi lệnh shell bị chặn, thay vì báo `PASS`.
 - Toàn bộ MVP, SEC-03 và LOG-03 vẫn chưa nghiệm thu đầy đủ.
 
 Các phần dưới đây là hồ sơ ngày 06/12/2026, giữ nguyên theo phân vai lúc đó.

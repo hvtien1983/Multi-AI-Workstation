@@ -248,11 +248,23 @@ $reply = ''
 $threadId = $null
 $usage = $null
 $errorSummary = $null
+$failureReason = $null
+$commandsRun = 0
+$commandsBlocked = 0
+
+# The Codex sandbox cannot start Microsoft Store (MSIX) executables, including Store pwsh.exe.
+# Hide those folders so Codex selects a shell the sandbox can launch.
+$storeRoots = @((Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'), (Join-Path $env:ProgramFiles 'WindowsApps'))
+$codexPathEntries = foreach ($entry in ($env:PATH -split ';')) {
+    $candidate = $entry.Trim().Trim('"').TrimEnd('\')
+    if ($candidate -and -not @($storeRoots | Where-Object { "$candidate\".StartsWith("$_\", [StringComparison]::OrdinalIgnoreCase) }).Count) { $entry }
+}
+$codexEnvironment = @{ PATH = ($codexPathEntries -join ';') }
 
 try {
     [Console]::Error.WriteLine("Workstation Executor TaskId: $taskId")
     try {
-        $run = Invoke-WorkstationProcess -FilePath $resolvedCodex -Arguments $cliArgs.ToArray() -WorkingDirectory $resolvedTarget -TimeoutSeconds $TimeoutSeconds -CancellationFile $signals -StdinText $promptText
+        $run = Invoke-WorkstationProcess -FilePath $resolvedCodex -Arguments $cliArgs.ToArray() -WorkingDirectory $resolvedTarget -TimeoutSeconds $TimeoutSeconds -CancellationFile $signals -Environment $codexEnvironment -StdinText $promptText
     } catch {
         $errorSummary = $_.Exception.Message
         $run = @{ Started = $false; ExecutionStatus = 'FAIL'; ExitCode = $null; Stdout = ''; Stderr = '' }
@@ -272,6 +284,13 @@ try {
                 } elseif ($event.type -eq 'item.completed' -and $event.item -is [Collections.IDictionary]) {
                     if ($event.item.type -in 'agent_message', 'assistant_message' -and $event.item.text) {
                         $agentMessages.Add([string]$event.item.text)
+                    } elseif ($event.item.type -eq 'command_execution') {
+                        if ($event.item.status -eq 'failed' -and $event.item.exit_code -eq -1 -and
+                            $event.item.aggregated_output -match 'Failed to create .*process|CreateProcess\w* failed') {
+                            $commandsBlocked++
+                        } else {
+                            $commandsRun++
+                        }
                     }
                 } elseif ($event.type -in 'error', 'turn.failed' -and -not $errorSummary) {
                     if ($event.message) { $errorSummary = [string]$event.message }
@@ -310,6 +329,11 @@ try {
         } else {
             $null
         }
+        if ($executionStatus -eq 'PASS' -and $commandsBlocked -gt 0 -and $commandsRun -eq 0) {
+            $executionStatus = 'FAIL'
+            $failureReason = 'SANDBOX_SHELL_BLOCKED'
+            $errorSummary = 'The Codex sandbox could not start any shell command, so the reply is not based on the target repository. Check that Codex can use a shell outside WindowsApps.'
+        }
         if ($executionStatus -eq 'PASS' -and [string]::IsNullOrWhiteSpace($reply)) {
             $executionStatus = 'FAIL'
             if (-not $errorSummary) { $errorSummary = 'Codex CLI completed without returning a final message.' }
@@ -323,8 +347,11 @@ try {
             Status = $status
             ExecutionStatus = $executionStatus
             ReplyChars = $reply.Length
+            CommandsRun = $commandsRun
+            CommandsBlocked = $commandsBlocked
             ContentStored = $false
         }
+        if ($failureReason) { $finalData.Reason = $failureReason }
         if ($null -ne $run.ExitCode) { $finalData.ExitCode = [int]$run.ExitCode }
         if ($timeoutScope) { $finalData.TimeoutScope = $timeoutScope }
         if ($threadId) { $finalData.ThreadId = $threadId }
@@ -353,9 +380,12 @@ $output = [ordered]@{
     Worktree = [bool]$Worktree
     ThreadId = $threadId
     Usage = $usage
+    CommandsRun = $commandsRun
+    CommandsBlocked = $commandsBlocked
     LogPath = $logPath
     Reply = $reply
 }
+if ($failureReason) { $output.Reason = $failureReason }
 if ($errorSummary -and $status -eq 'FAIL') {
     $output.Error = $errorSummary
 }
